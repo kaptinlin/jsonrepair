@@ -811,6 +811,25 @@ func TestShouldTurnInvalidNumbersIntoStrings(t *testing.T) {
 	assertRepair(t, `[0.0.1,2]`, `["0.0.1",2]`)      // test delimiter for numerics
 	assertRepair(t, `[2 0.0.1 2]`, `[2, "0.0.1 2"]`) // note: currently spaces delimit numbers, but don't delimit unquoted strings
 	assertRepair(t, `2e3.4`, `"2e3.4"`)
+	assertRepair(t, `00.`, `"00."`)
+	assertRepair(t, `e`, `"e"`)
+	assertRepair(t, `[e],`, `["e"]`)
+	assertRepair(t, `[e5],`, `["e5"]`)
+	assertRepair(t, `[-e5],`, `["-e5"]`)
+	assertRepair(t, `{"k": e},`, `{"k": "e"}`)
+	assertRepair(t, `[05e]`, `["05e"]`)
+}
+
+// TestShouldRepairNumbersMissingAZero tests adding the zero that is missing
+// before or after a dot.
+func TestShouldRepairNumbersMissingAZero(t *testing.T) {
+	t.Parallel()
+
+	assertRepair(t, `.3`, `0.3`)
+	assertRepair(t, `-.3`, `-0.3`)
+	assertRepair(t, `.`, `0.0`)
+	assertRepair(t, `[.5, -.25]`, `[0.5, -0.25]`)
+	assertRepair(t, `{"a": .5}`, `{"a": 0.5}`)
 }
 
 // TestShouldRepairRegularExpressions tests repairing regular expressions in JSON.

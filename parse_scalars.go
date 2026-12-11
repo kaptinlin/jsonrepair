@@ -6,77 +6,94 @@ import (
 	"github.com/go-json-experiment/json"
 )
 
-// parseNumber parses a number, handling various numeric formats.
+// parseNumber parses a number, repairing a missing zero ("-", ".3", "2.",
+// "2e") and quoting a number with leading zeros ("05"). It doesn't consume
+// a token that only looks like the start of a number, such as "e5" or "2e3.4".
 func parseNumber(text *[]rune, i *int, output *strings.Builder) bool {
 	start := *i
-	if *i < len(*text) && (*text)[*i] == codeMinus {
-		*i++
-		if atEndOfNumber(text, i) {
-			repairNumberEndingWithNumericSymbol(text, start, i, output)
-			return true
+	var num strings.Builder
+	invalid := false
+	charAt := func(k int) rune {
+		if k < len(*text) {
+			return (*text)[k]
 		}
-		if !isDigit((*text)[*i]) {
-			*i = start
-			return false
-		}
+		return 0
 	}
-
-	// Preserve leading zeros by quoting the token instead of rewriting its value.
-	for *i < len(*text) && isDigit((*text)[*i]) {
-		*i++
+	digitAt := func(k int) bool {
+		return k < len(*text) && isDigit((*text)[k])
 	}
-
-	if *i < len(*text) && (*text)[*i] == codeDot {
-		*i++
-		if atEndOfNumber(text, i) {
-			repairNumberEndingWithNumericSymbol(text, start, i, output)
-			return true
-		}
-		if !isDigit((*text)[*i]) {
-			*i = start
-			return false
-		}
-		for *i < len(*text) && isDigit((*text)[*i]) {
+	parseDigits := func() {
+		for digitAt(*i) {
+			num.WriteRune((*text)[*i])
 			*i++
 		}
 	}
 
-	if *i < len(*text) && ((*text)[*i] == codeLowercaseE || (*text)[*i] == codeUppercaseE) {
+	if charAt(*i) == codeMinus {
+		num.WriteRune(codeMinus)
 		*i++
-		if *i < len(*text) && ((*text)[*i] == codeMinus || (*text)[*i] == codePlus) {
-			*i++
-		}
-		if atEndOfNumber(text, i) {
-			repairNumberEndingWithNumericSymbol(text, start, i, output)
-			return true
-		}
-		if !isDigit((*text)[*i]) {
-			*i = start
-			return false
-		}
-		for *i < len(*text) && isDigit((*text)[*i]) {
-			*i++
+		if !digitAt(*i) && atEndOfNumber(text, i) {
+			// repair missing zero after minus like in "-"
+			num.WriteByte('0')
 		}
 	}
 
+	if charAt(*i) == '0' && digitAt(*i+1) {
+		// the number has leading zeros like "00123" or "001.23"
+		invalid = true
+	}
+
+	parseDigits()
+
+	if charAt(*i) == codeDot {
+		if s := num.String(); s == "" || s == "-" {
+			// repair missing leading zero before dot like in ".3" or "-.3"
+			num.WriteByte('0')
+		}
+		num.WriteRune(codeDot)
+		*i++
+		if !digitAt(*i) {
+			// repair a truncated number like "2." into "2.0"
+			num.WriteByte('0')
+		}
+		parseDigits()
+	}
+
+	if *i == start {
+		return false
+	}
+
+	if c := charAt(*i); c == codeLowercaseE || c == codeUppercaseE {
+		if num.String() == "-" {
+			invalid = true
+		}
+		num.WriteRune(c)
+		*i++
+		if c := charAt(*i); c == codeMinus || c == codePlus {
+			num.WriteRune(c)
+			*i++
+		}
+		if !digitAt(*i) {
+			// repair a truncated number like "2e" into "2e0"
+			num.WriteByte('0')
+		}
+		parseDigits()
+	}
+
+	// if this isn't the end of the number, let it be parsed as another type
 	if !atEndOfNumber(text, i) {
 		*i = start
 		return false
 	}
 
-	if *i > start {
-		num := string((*text)[start:*i])
-		hasInvalidLeadingZero := leadingZeroRe.MatchString(num)
-		if hasInvalidLeadingZero {
-			output.WriteByte('"')
-			output.WriteString(num)
-			output.WriteByte('"')
-		} else {
-			output.WriteString(num)
-		}
-		return true
+	if invalid {
+		output.WriteByte('"')
+		output.WriteString(string((*text)[start:*i]))
+		output.WriteByte('"')
+	} else {
+		output.WriteString(num.String())
 	}
-	return false
+	return true
 }
 
 // jsonKeywords maps JSON and Python keyword names to their JSON equivalents.
