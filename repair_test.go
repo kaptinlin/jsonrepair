@@ -716,6 +716,19 @@ func TestShouldAddMissingClosingBracketForArray(t *testing.T) {
 	assertRepair(t, "{\n\"values\":[1,2,3\n", "{\n\"values\":[1,2,3]}\n")
 }
 
+// TestShouldKeepCommaBeforeUnclosedContainer tests that repairing a nested
+// object or array that is closed with the wrong bracket keeps the comma
+// before it, so the output stays valid JSON.
+func TestShouldKeepCommaBeforeUnclosedContainer(t *testing.T) {
+	t.Parallel()
+
+	assertRepair(t, "[1,[}]", "[1,[]]")
+	assertRepair(t, "[1,{]", "[1,{}]")
+	assertRepair(t, "[{{]", "[{},{}]")
+	assertRepair(t, `{"a": 1, "b": [}`, `{"a": 1, "b": []}`)
+	assertRepair(t, `{"a":1,"b":{]`, `{"a":1,"b":{}}`)
+}
+
 // TestShouldStripMongoDBDataTypes tests stripping MongoDB data types in JSON.
 func TestShouldStripMongoDBDataTypes(t *testing.T) {
 	t.Parallel()

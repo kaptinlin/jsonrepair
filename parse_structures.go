@@ -65,9 +65,10 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 					*i = iBefore
 					resetOutput(output, insertBeforeLastWhitespace(output.String()[:oBefore], ","))
 				}
-			} else {
-				initial = false
 			}
+			// only an item after another one can have a comma to strip
+			first := initial
+			initial = false
 
 			skipEllipsis(text, i, output)
 
@@ -90,7 +91,9 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 					(*text)[*i] == codeOpeningBracket ||
 					(*text)[*i] == 0 {
 					// repair trailing comma
-					resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+					if !first {
+						resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+					}
 				} else {
 					return false, newObjectKeyExpectedError(*i)
 				}
@@ -168,9 +171,10 @@ func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool,
 					// repair missing comma
 					resetOutput(output, insertBeforeLastWhitespace(output.String()[:oBefore], ","))
 				}
-			} else {
-				initial = false
 			}
+			// only an item after another one can have a comma to strip
+			first := initial
+			initial = false
 
 			skipEllipsis(text, i, output)
 
@@ -215,7 +219,9 @@ func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool,
 
 			if !processedValue {
 				// repair trailing comma
-				resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+				if !first {
+					resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+				}
 				break
 			}
 		}
