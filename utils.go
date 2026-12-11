@@ -23,12 +23,6 @@ func atEndOfNumber(text *[]rune, i *int) bool {
 	return *i >= len(*text) || isDelimiter((*text)[*i]) || isWhitespace((*text)[*i])
 }
 
-// repairNumberEndingWithNumericSymbol repairs numbers cut off at the end.
-func repairNumberEndingWithNumericSymbol(text *[]rune, start int, i *int, output *strings.Builder) {
-	output.WriteString(string((*text)[start:*i]))
-	output.WriteByte('0')
-}
-
 // stripLastOccurrence removes the last occurrence of substr from text.
 // If stripRemaining is true, removes everything from the match onwards.
 func stripLastOccurrence(text, substr string, stripRemaining bool) string {
@@ -218,7 +212,6 @@ func isURLChar(c rune) bool {
 // Pre-compiled regular expressions for improved performance.
 // These are compiled once at package initialization time.
 var (
-	leadingZeroRe            = regexp.MustCompile(`^-?0\d`)
 	endsWithCommaOrNewlineRe = regexp.MustCompile(`"[ \t\r]*[,\n][ \t\r]*$`)
 	driveLetterRe            = regexp.MustCompile(`^[A-Za-z]:\\`)
 	containsDriveRe          = regexp.MustCompile(`[A-Za-z]:\\`)
