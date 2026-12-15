@@ -24,7 +24,7 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 		iBefore := *i
 		oBefore := output.Len()
 
-		mightContainFilePaths := analyzePotentialFilePath(text, *i)
+		mightContainFilePaths, rawUNCPath := analyzePotentialFilePath(text, *i)
 
 		var str strings.Builder
 		str.WriteRune('"')
@@ -134,8 +134,10 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 
 				char := (*text)[*i+1]
 				if _, ok := escapeCharacters[char]; ok {
-					// Escaped double quotes remain string content, including in paths.
-					if mightContainFilePaths && char != '"' {
+					// Preserve JSON escapes for quotes and backslashes. A raw UNC
+					// path still needs its two leading literal backslashes escaped.
+					if mightContainFilePaths && char != '"' &&
+						(char != codeBackslash || rawUNCPath && *i == iBefore+1) {
 						// In file path context, escape the backslash as literal
 						str.WriteString("\\\\")
 						*i++
