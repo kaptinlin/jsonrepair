@@ -589,9 +589,9 @@ func isLikelyFilePath(content string) bool {
 	return hasValidPathStructure(content)
 }
 
-func analyzePotentialFilePath(text *[]rune, startPos int) bool {
+func analyzePotentialFilePath(text *[]rune, startPos int) (bool, bool) {
 	if startPos >= len(*text) || !isQuote((*text)[startPos]) {
-		return false
+		return false, false
 	}
 
 	isEndQuote := endQuoteMatcher((*text)[startPos])
@@ -636,5 +636,6 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 
 	content := contentBuilder.String()
 
-	return hasPathSeparator && len(content) >= 3 && isLikelyFilePath(content)
+	isPath := hasPathSeparator && len(content) >= 3 && isLikelyFilePath(content)
+	return isPath, isPath && isUNCPath(content)
 }
