@@ -8,8 +8,8 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"fmt"
-	"strings"
 )
 
 // maxNestingDepth bounds recursive structures before they can exhaust the stack.
@@ -25,11 +25,12 @@ func Repair(text string) (string, error) {
 
 	runes := []rune(text)
 	i := 0
-	var output strings.Builder
+	output := GetBuffer()
+	defer PutBuffer(output)
 
-	parseMarkdownCodeBlock(&runes, &i, []string{"```", "[```", "{```"}, &output)
+	parseMarkdownCodeBlock(&runes, &i, []string{"```", "[```", "{```"}, output)
 
-	success, err := parseValue(&runes, &i, &output, 0)
+	success, err := parseValue(&runes, &i, output, 0)
 	if err != nil {
 		return "", err
 	}
@@ -37,30 +38,30 @@ func Repair(text string) (string, error) {
 		return "", newUnexpectedEndError(len(runes))
 	}
 
-	parseMarkdownCodeBlock(&runes, &i, []string{"```", "```]", "```}"}, &output)
+	parseMarkdownCodeBlock(&runes, &i, []string{"```", "```]", "```}"}, output)
 
-	processedComma := parseCharacter(&runes, &i, &output, codeComma)
+	processedComma := parseCharacter(&runes, &i, output, codeComma)
 	if processedComma {
-		parseWhitespaceAndSkipComments(&runes, &i, &output, true)
+		parseWhitespaceAndSkipComments(&runes, &i, output, true)
 	}
 
 	if i < len(runes) && isStartOfValue(runes[i]) && endsWithCommaOrNewline(output.String()) {
 		if !processedComma {
-			resetOutput(&output, insertBeforeLastWhitespace(output.String(), ","))
+			insertBeforeLastWhitespace(output, ",")
 		}
-		if err := parseNewlineDelimitedJSON(&runes, &i, &output); err != nil {
+		if err := parseNewlineDelimitedJSON(&runes, &i, output); err != nil {
 			return "", err
 		}
 	} else if processedComma {
-		resetOutput(&output, stripLastOccurrence(output.String(), ",", false))
+		resetOutput(output, stripLastOccurrence(output.String(), ",", false))
 	}
 
 	for i < len(runes) && (runes[i] == codeClosingBrace || runes[i] == codeClosingBracket) {
 		i++
-		parseWhitespaceAndSkipComments(&runes, &i, &output, true)
+		parseWhitespaceAndSkipComments(&runes, &i, output, true)
 	}
 
-	parseWhitespaceAndSkipComments(&runes, &i, &output, true)
+	parseWhitespaceAndSkipComments(&runes, &i, output, true)
 
 	if i >= len(runes) {
 		return output.String(), nil
@@ -73,7 +74,7 @@ func Repair(text string) (string, error) {
 // parseValue determines the type of the next value and parses it.
 // Returns (success, error) where error is non-nil for non-repairable issues.
 // depth is the number of currently open recursive structures.
-func parseValue(text *[]rune, i *int, output *strings.Builder, depth int) (bool, error) {
+func parseValue(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
 	parseWhitespaceAndSkipComments(text, i, output, true)
 
 	processedObj, err := parseObject(text, i, output, depth)

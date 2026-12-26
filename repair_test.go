@@ -1,6 +1,7 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -278,7 +279,7 @@ func TestParseUnquotedStringWithModeValueParsesURLs(t *testing.T) {
 	t.Parallel()
 
 	text := []rune(`https://www.example.com/path?q=1`)
-	var output strings.Builder
+	var output bytes.Buffer
 	index := 0
 
 	processed, err := parseUnquotedStringWithMode(&text, &index, &output, false, 0)

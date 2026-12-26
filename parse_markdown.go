@@ -1,9 +1,9 @@
 package jsonrepair
 
-import "strings"
+import "bytes"
 
 // parseMarkdownCodeBlock parses and skips Markdown fenced code blocks like ``` or ```json.
-func parseMarkdownCodeBlock(text *[]rune, i *int, blocks []string, output *strings.Builder) bool {
+func parseMarkdownCodeBlock(text *[]rune, i *int, blocks []string, output *bytes.Buffer) bool {
 	if !skipMarkdownCodeBlock(text, i, blocks, output) {
 		return false
 	}
@@ -21,7 +21,7 @@ func parseMarkdownCodeBlock(text *[]rune, i *int, blocks []string, output *strin
 }
 
 // skipMarkdownCodeBlock checks if we're at a Markdown code block marker and skips it.
-func skipMarkdownCodeBlock(text *[]rune, i *int, blocks []string, output *strings.Builder) bool {
+func skipMarkdownCodeBlock(text *[]rune, i *int, blocks []string, output *bytes.Buffer) bool {
 	parseWhitespace(text, i, output, true)
 
 	for _, block := range blocks {

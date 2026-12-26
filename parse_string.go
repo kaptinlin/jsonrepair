@@ -1,13 +1,13 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"fmt"
-	"strings"
 )
 
 // parseString parses a string, handling various quote and escape scenarios.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter bool, stopAtIndex int) (bool, error) {
+func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter bool, stopAtIndex int) (bool, error) {
 	if *i >= len(*text) {
 		return false, nil
 	}
@@ -26,7 +26,8 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 
 		mightContainFilePaths := analyzePotentialFilePath(text, *i)
 
-		var str strings.Builder
+		str := GetBuffer()
+		defer PutBuffer(str)
 		str.WriteRune('"')
 		*i++
 
@@ -44,15 +45,15 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 				}
 
 				// repair missing quote
-				strStr := insertBeforeLastWhitespace(str.String(), "\"")
-				output.WriteString(strStr)
+				insertBeforeLastWhitespace(str, "\"")
+				output.Write(str.Bytes())
 				return true, nil
 			}
 
 			if stopAtIndex != -1 && *i == stopAtIndex {
 				// use the stop index detected in the first iteration, and repair end quote
-				strStr := insertBeforeLastWhitespace(str.String(), "\"")
-				output.WriteString(strStr)
+				insertBeforeLastWhitespace(str, "\"")
+				output.Write(str.Bytes())
 				return true, nil
 			}
 
@@ -63,11 +64,12 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 				oQuote := str.Len()
 				str.WriteRune('"')
 				*i++
-				output.WriteString(str.String())
+				output.Write(str.Bytes())
 
 				iAfterWhitespace := *i
-				var tempWhitespace strings.Builder
-				parseWhitespaceAndSkipComments(text, &iAfterWhitespace, &tempWhitespace, false)
+				tempWhitespace := GetBuffer()
+				defer PutBuffer(tempWhitespace)
+				parseWhitespaceAndSkipComments(text, &iAfterWhitespace, tempWhitespace, false)
 
 				if stopAtDelimiter ||
 					iAfterWhitespace >= len(*text) ||
@@ -77,7 +79,7 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 					// The quote is followed by the end of the text, a delimiter,
 					// or a next value. So the quote is indeed the end of the string.
 					*i = iAfterWhitespace
-					output.WriteString(tempWhitespace.String())
+					output.Write(tempWhitespace.Bytes())
 					parseConcatenatedString(text, i, output)
 					return true, nil
 				}
@@ -88,23 +90,22 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 					switch {
 					case prevChar == ',':
 						*i = iBefore
-						resetOutput(output, output.String()[:oBefore])
+						output.Truncate(oBefore)
 						return parseString(text, i, output, false, iPrevChar)
 					case isDelimiter(prevChar):
 						*i = iBefore
-						resetOutput(output, output.String()[:oBefore])
+						output.Truncate(oBefore)
 						return parseString(text, i, output, true, -1)
 					}
 				}
 
 				// revert to right after the quote but before any whitespace, and continue parsing the string
-				resetOutput(output, output.String()[:oBefore])
+				output.Truncate(oBefore)
 				*i = iQuote + 1
 
 				// repair unescaped quote
-				revertedStr := str.String()[:oQuote] + "\\\""
-				str.Reset()
-				str.WriteString(revertedStr)
+				str.Truncate(oQuote)
+				str.WriteString("\\\"")
 			case stopAtDelimiter && isUnquotedStringDelimiter((*text)[*i]):
 				// we're in the mode to stop the string at the first delimiter
 				// because there is an end quote missing
@@ -117,8 +118,8 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 				}
 
 				// repair missing quote
-				strStr := insertBeforeLastWhitespace(str.String(), "\"")
-				output.WriteString(strStr)
+				insertBeforeLastWhitespace(str, "\"")
+				output.Write(str.Bytes())
 				parseConcatenatedString(text, i, output)
 				return true, nil
 			case (*text)[*i] == '\\':
@@ -126,8 +127,8 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 				if *i+1 >= len(*text) {
 					// repair: incomplete escape sequence at end of string
 					// just remove the backslash and end the string
-					strStr := insertBeforeLastWhitespace(str.String(), "\"")
-					output.WriteString(strStr)
+					insertBeforeLastWhitespace(str, "\"")
+					output.Write(str.Bytes())
 					*i++
 					return true, nil
 				}
@@ -203,7 +204,8 @@ func parseString(text *[]rune, i *int, output *strings.Builder, stopAtDelimiter 
 				} else {
 					if stopAtIndex != -1 && *i == stopAtIndex-1 && isDelimiter((*text)[stopAtIndex]) {
 						// stop before the delimiter that triggered reparsing to avoid infinite recursion
-						output.WriteString(insertBeforeLastWhitespace(str.String(), "\""))
+						insertBeforeLastWhitespace(str, "\"")
+						output.Write(str.Bytes())
 						*i = stopAtIndex
 						return true, nil
 					}
@@ -275,7 +277,7 @@ func invalidUnicodeSequenceError(text []rune, start, hexCount int, quoteIncomple
 }
 
 // parseConcatenatedString parses concatenated strings (e.g., "hello" + "world").
-func parseConcatenatedString(text *[]rune, i *int, output *strings.Builder) bool {
+func parseConcatenatedString(text *[]rune, i *int, output *bytes.Buffer) bool {
 	processed := false
 
 	iBeforeWhitespace := *i
@@ -304,14 +306,14 @@ func parseConcatenatedString(text *[]rune, i *int, output *strings.Builder) bool
 			}
 		} else {
 			// repair: remove the + because it is not followed by a string
-			resetOutput(output, insertBeforeLastWhitespace(output.String(), "\""))
+			insertBeforeLastWhitespace(output, "\"")
 		}
 	}
 
 	if !processed {
 		// revert parsing whitespace
 		*i = iBeforeWhitespace
-		resetOutput(output, output.String()[:oBeforeWhitespace])
+		output.Truncate(oBeforeWhitespace)
 	}
 
 	return processed

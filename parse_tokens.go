@@ -1,9 +1,9 @@
 package jsonrepair
 
-import "strings"
+import "bytes"
 
 // parseWhitespaceAndSkipComments parses whitespace and removes comments.
-func parseWhitespaceAndSkipComments(text *[]rune, i *int, output *strings.Builder, skipNewline bool) bool {
+func parseWhitespaceAndSkipComments(text *[]rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
 	start := *i
 	parseWhitespace(text, i, output, skipNewline)
 	for parseComment(text, i) {
@@ -13,7 +13,7 @@ func parseWhitespaceAndSkipComments(text *[]rune, i *int, output *strings.Builde
 }
 
 // parseWhitespace parses whitespace characters.
-func parseWhitespace(text *[]rune, i *int, output *strings.Builder, skipNewline bool) bool {
+func parseWhitespace(text *[]rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
 	start := *i
 	isW := isWhitespace
 	if !skipNewline {
@@ -58,13 +58,13 @@ func parseComment(text *[]rune, i *int) bool {
 }
 
 // resetOutput replaces the entire output buffer with the given string.
-func resetOutput(output *strings.Builder, s string) {
+func resetOutput(output *bytes.Buffer, s string) {
 	output.Reset()
 	output.WriteString(s)
 }
 
 // parseCharacter parses a specific character and adds it to output if it matches.
-func parseCharacter(text *[]rune, i *int, output *strings.Builder, code rune) bool {
+func parseCharacter(text *[]rune, i *int, output *bytes.Buffer, code rune) bool {
 	if *i < len(*text) && (*text)[*i] == code {
 		output.WriteRune((*text)[*i])
 		*i++
@@ -83,7 +83,7 @@ func skipCharacter(text *[]rune, i *int, code rune) bool {
 }
 
 // skipEllipsis skips ellipsis (three dots) in arrays or objects.
-func skipEllipsis(text *[]rune, i *int, output *strings.Builder) bool {
+func skipEllipsis(text *[]rune, i *int, output *bytes.Buffer) bool {
 	parseWhitespaceAndSkipComments(text, i, output, true)
 
 	if *i+2 >= len(*text) || (*text)[*i] != codeDot || (*text)[*i+1] != codeDot || (*text)[*i+2] != codeDot {

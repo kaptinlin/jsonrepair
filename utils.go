@@ -1,10 +1,12 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // prevNonWhitespaceIndex returns the index of the last non-whitespace rune
@@ -24,7 +26,7 @@ func atEndOfNumber(text *[]rune, i *int) bool {
 }
 
 // repairNumberEndingWithNumericSymbol repairs numbers cut off at the end.
-func repairNumberEndingWithNumericSymbol(text *[]rune, start int, i *int, output *strings.Builder) {
+func repairNumberEndingWithNumericSymbol(text *[]rune, start int, i *int, output *bytes.Buffer) {
 	output.WriteString(string((*text)[start:*i]))
 	output.WriteByte('0')
 }
@@ -44,17 +46,12 @@ func stripLastOccurrence(text, substr string, stripRemaining bool) string {
 
 // insertBeforeLastWhitespace inserts text before trailing whitespace.
 // If no trailing whitespace exists, appends to the end.
-func insertBeforeLastWhitespace(s, text string) string {
-	if len(s) == 0 || !isWhitespace(rune(s[len(s)-1])) {
-		return s + text
-	}
-
-	index := len(s) - 1
-	for index >= 0 && isWhitespace(rune(s[index])) {
+func insertBeforeLastWhitespace(s *bytes.Buffer, text string) {
+	index := s.Len() - 1
+	for index >= 0 && isWhitespace(rune(s.Bytes()[index])) {
 		index--
 	}
-
-	return s[:index+1] + text + s[index+1:]
+	midWriteString(s, index+1, text)
 }
 
 func isHex(c rune) bool {
@@ -596,7 +593,7 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 
 	isEndQuote := endQuoteMatcher((*text)[startPos])
 	i := startPos + 1
-	var contentBuilder strings.Builder
+	var contentBuilder bytes.Buffer
 	hasPathSeparator := false
 
 	const maxScanLength = 150
@@ -637,4 +634,42 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 	content := contentBuilder.String()
 
 	return hasPathSeparator && len(content) >= 3 && isLikelyFilePath(content)
+}
+
+// inserts values into the middle of the buffer at insertAt, keeping everything after it and everything before it
+func midWriteString(buf *bytes.Buffer, insertAt int, values ...string) {
+	if len(values) == 0 {
+		return
+	}
+	origLen := buf.Len()
+	valuesLen := 0
+	// first write new values at the end, potentially expanding buffer and calculate added length
+	for _, value := range values {
+		valuesLen += len(value)
+		buf.WriteString(value)
+	}
+	// have the total length correct now, so copy original values to their correct locations
+	allocated := buf.Bytes()
+	copy(allocated[insertAt+valuesLen:], allocated[insertAt:origLen])
+	ptr := insertAt
+	for _, value := range values {
+		copy(allocated[ptr:], value)
+		ptr += len(value)
+	}
+}
+
+var bufferPool = sync.Pool{
+	New: func() any {
+		return new(bytes.Buffer)
+	},
+}
+
+func GetBuffer() *bytes.Buffer {
+	buf := bufferPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	return buf
+}
+
+func PutBuffer(buf *bytes.Buffer) {
+	bufferPool.Put(buf)
 }

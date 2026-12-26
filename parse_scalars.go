@@ -1,13 +1,14 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"strings"
 
 	"github.com/go-json-experiment/json"
 )
 
 // parseNumber parses a number, handling various numeric formats.
-func parseNumber(text *[]rune, i *int, output *strings.Builder) bool {
+func parseNumber(text *[]rune, i *int, output *bytes.Buffer) bool {
 	start := *i
 	if *i < len(*text) && (*text)[*i] == codeMinus {
 		*i++
@@ -86,7 +87,7 @@ var jsonKeywords = []struct{ name, value string }{
 }
 
 // parseKeywords parses JSON keywords (true, false, null) and Python keywords (True, False, None).
-func parseKeywords(text *[]rune, i *int, output *strings.Builder) bool {
+func parseKeywords(text *[]rune, i *int, output *bytes.Buffer) bool {
 	for _, kw := range jsonKeywords {
 		if parseKeyword(text, i, output, kw.name, kw.value) {
 			return true
@@ -96,7 +97,7 @@ func parseKeywords(text *[]rune, i *int, output *strings.Builder) bool {
 }
 
 // parseKeyword parses a specific keyword from the input text.
-func parseKeyword(text *[]rune, i *int, output *strings.Builder, name, value string) bool {
+func parseKeyword(text *[]rune, i *int, output *bytes.Buffer, name, value string) bool {
 	end := *i + len(name)
 	if end > len(*text) || string((*text)[*i:end]) != name {
 		return false
@@ -121,7 +122,7 @@ func hasURLPrefix(text []rune, start int) bool {
 }
 
 // parseUnquotedStringWithMode parses unquoted strings with a mode parameter to control URL parsing.
-func parseUnquotedStringWithMode(text *[]rune, i *int, output *strings.Builder, isKey bool, depth int) (bool, error) {
+func parseUnquotedStringWithMode(text *[]rune, i *int, output *bytes.Buffer, isKey bool, depth int) (bool, error) {
 	start := *i
 
 	if *i >= len(*text) {
@@ -217,7 +218,7 @@ func isRegexFlag(char rune) bool {
 }
 
 // parseRegex parses a regex literal like /pattern/flags and wraps it in quotes.
-func parseRegex(text *[]rune, i *int, output *strings.Builder) bool {
+func parseRegex(text *[]rune, i *int, output *bytes.Buffer) bool {
 	if *i >= len(*text) || (*text)[*i] != codeSlash {
 		return false
 	}

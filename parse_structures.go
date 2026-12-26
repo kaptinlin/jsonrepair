@@ -1,10 +1,13 @@
 package jsonrepair
 
-import "strings"
+import (
+	"bytes"
+	"strings"
+)
 
 // parseObject parses a JSON object.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool, error) {
+func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
 	if *i < len(*text) && (*text)[*i] == codeOpeningBrace {
 		childDepth, err := nextNestingDepth(depth, *i)
 		if err != nil {
@@ -18,7 +21,6 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 		// Repair: skip leading comma like in {, message: "hi"}
 		skipCharacter(text, i, codeComma)
 		parseWhitespaceAndSkipComments(text, i, output, true)
-
 		initial := true
 		for *i < len(*text) && (*text)[*i] != codeClosingBrace {
 			if !initial {
@@ -33,13 +35,12 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 					// consistent with the reference implementation, we move the
 					// comma so that it comes *before* those trailing
 					// whitespaces.
-					temp := output.String()
 					// Remove the comma we just wrote (it is guaranteed to be
 					// the last rune).
-					if tempWithoutComma, ok := strings.CutSuffix(temp, ","); ok {
-						temp = tempWithoutComma
+					if bytes.HasSuffix(output.Bytes(), []byte(",")) {
+						output.Truncate(output.Len() - 1)
 						// Re-insert the comma before the trailing whitespace
-						temp = insertBeforeLastWhitespace(temp, ",")
+						insertBeforeLastWhitespace(output, ",")
 
 						// After moving the comma, remove the spaces that are
 						// still attached to the newline – they will be
@@ -47,23 +48,24 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 						// whitespace found in the source text. This prevents
 						// duplicating the indentation (which previously
 						// resulted in 4 spaces instead of 2).
-						if idx := strings.LastIndex(temp, "\n"); idx != -1 {
+						if idx := bytes.LastIndex(output.Bytes(), []byte("\n")); idx != -1 {
 							// Only trim spaces when they are *trailing* after the newline.
 							j := idx + 1
-							for j < len(temp) && (temp[j] == ' ' || temp[j] == '\t') {
+							tempBytes := output.Bytes()
+							for j < len(tempBytes) && (tempBytes[j] == ' ' || tempBytes[j] == '\t') {
 								j++
 							}
-							if j == len(temp) {
+							if j == len(tempBytes) {
 								// All remaining characters are whitespace → safe to trim.
-								temp = temp[:idx+1]
+								output.Truncate(idx + 1)
 							}
 						}
-						resetOutput(output, temp)
 					}
 				} else {
 					// repair missing comma - restore output to oBefore and insert comma
 					*i = iBefore
-					resetOutput(output, insertBeforeLastWhitespace(output.String()[:oBefore], ","))
+					output.Truncate(oBefore)
+					insertBeforeLastWhitespace(output, ",")
 				}
 			} else {
 				initial = false
@@ -103,7 +105,7 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 			if !processedColon {
 				if (*i < len(*text) && isStartOfValue((*text)[*i])) || truncatedText {
 					// repair missing colon
-					resetOutput(output, insertBeforeLastWhitespace(output.String(), ":"))
+					insertBeforeLastWhitespace(output, ":")
 				} else {
 					return false, newColonExpectedError(*i)
 				}
@@ -127,7 +129,7 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 			*i++
 		} else {
 			// repair missing end bracket
-			resetOutput(output, insertBeforeLastWhitespace(output.String(), "}"))
+			insertBeforeLastWhitespace(output, "}")
 		}
 		return true, nil
 	}
@@ -136,7 +138,7 @@ func parseObject(text *[]rune, i *int, output *strings.Builder, depth int) (bool
 
 // parseArray parses an array from the input text.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool, error) {
+func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
 	if *i >= len(*text) {
 		return false, nil
 	}
@@ -166,7 +168,8 @@ func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool,
 				if !processedComma {
 					*i = iBefore
 					// repair missing comma
-					resetOutput(output, insertBeforeLastWhitespace(output.String()[:oBefore], ","))
+					output.Truncate(oBefore)
+					insertBeforeLastWhitespace(output, ",")
 				}
 			} else {
 				initial = false
@@ -225,7 +228,7 @@ func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool,
 			*i++
 		} else {
 			// repair missing closing array bracket
-			resetOutput(output, insertBeforeLastWhitespace(output.String(), "]"))
+			insertBeforeLastWhitespace(output, "]")
 		}
 		return true, nil
 	}
@@ -233,7 +236,7 @@ func parseArray(text *[]rune, i *int, output *strings.Builder, depth int) (bool,
 }
 
 // parseNewlineDelimitedJSON parses Newline Delimited JSON (NDJSON) from the input text.
-func parseNewlineDelimitedJSON(text *[]rune, i *int, output *strings.Builder) error {
+func parseNewlineDelimitedJSON(text *[]rune, i *int, output *bytes.Buffer) error {
 	for {
 		processedValue, err := parseValue(text, i, output, 0)
 		if err != nil {
@@ -245,10 +248,10 @@ func parseNewlineDelimitedJSON(text *[]rune, i *int, output *strings.Builder) er
 		}
 
 		if !parseCharacter(text, i, output, codeComma) {
-			resetOutput(output, insertBeforeLastWhitespace(output.String(), ","))
+			insertBeforeLastWhitespace(output, ",")
 		}
 	}
-
-	resetOutput(output, "[\n"+output.String()+"\n]")
+	midWriteString(output, 0, "[\n")
+	output.WriteString("\n]")
 	return nil
 }

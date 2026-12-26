@@ -38,8 +38,11 @@ func TestInsertBeforeLastWhitespace(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.text, func(t *testing.T) {
 			t.Parallel()
-
-			result := insertBeforeLastWhitespace(test.text, test.textToInsert)
+			output := GetBuffer()
+			defer PutBuffer(output)
+			output.WriteString(test.text)
+			insertBeforeLastWhitespace(output, test.textToInsert)
+			result := output.String()
 			assert.Equal(t, test.expected, result)
 		})
 	}

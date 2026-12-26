@@ -10,7 +10,7 @@ Whitespace handling must continue to normalize special whitespace through dedica
 
 Position tracking must use the parser index and helper functions such as `prevNonWhitespaceIndex` so repair errors stay precise.
 
-Output construction must use `strings.Builder` and helper functions that modify trailing output intentionally, such as `insertBeforeLastWhitespace` and `stripLastOccurrence`.
+Output construction must use `bytes.Buffer` and helper functions that modify trailing output intentionally, such as `insertBeforeLastWhitespace` and `stripLastOccurrence`.
 
 > **Why**: The parser is repair-oriented, so seemingly small helper changes can corrupt output or shift error positions. Centralizing these patterns keeps fixes predictable.
 >
