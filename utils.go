@@ -593,7 +593,8 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 
 	isEndQuote := endQuoteMatcher((*text)[startPos])
 	i := startPos + 1
-	var contentBuilder bytes.Buffer
+	contentBuilder := GetBuffer()
+	defer PutBuffer(contentBuilder)
 	hasPathSeparator := false
 
 	const maxScanLength = 150
