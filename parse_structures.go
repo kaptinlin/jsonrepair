@@ -6,14 +6,14 @@ import (
 
 // parseObject parses a JSON object.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
-	if *i < len(*text) && (*text)[*i] == codeOpeningBrace {
+func parseObject(text []rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
+	if *i < len(text) && text[*i] == codeOpeningBrace {
 		childDepth, err := nextNestingDepth(depth, *i)
 		if err != nil {
 			return false, err
 		}
 
-		output.WriteRune((*text)[*i])
+		output.WriteRune(text[*i])
 		*i++
 		parseWhitespaceAndSkipComments(text, i, output, true)
 
@@ -21,7 +21,7 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 		skipCharacter(text, i, codeComma)
 		parseWhitespaceAndSkipComments(text, i, output, true)
 		initial := true
-		for *i < len(*text) && (*text)[*i] != codeClosingBrace {
+		for *i < len(text) && text[*i] != codeClosingBrace {
 			if !initial {
 				iBefore := *i
 				oBefore := output.Len()
@@ -84,12 +84,12 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 				}
 			}
 			if !processedKey {
-				if *i >= len(*text) ||
-					(*text)[*i] == codeClosingBrace ||
-					(*text)[*i] == codeOpeningBrace ||
-					(*text)[*i] == codeClosingBracket ||
-					(*text)[*i] == codeOpeningBracket ||
-					(*text)[*i] == 0 {
+				if *i >= len(text) ||
+					text[*i] == codeClosingBrace ||
+					text[*i] == codeOpeningBrace ||
+					text[*i] == codeClosingBracket ||
+					text[*i] == codeOpeningBracket ||
+					text[*i] == 0 {
 					// repair trailing comma
 					stripLastOccurrence(output, []byte(","), false)
 				} else {
@@ -100,9 +100,9 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 
 			parseWhitespaceAndSkipComments(text, i, output, true)
 			processedColon := parseCharacter(text, i, output, codeColon)
-			truncatedText := *i >= len(*text)
+			truncatedText := *i >= len(text)
 			if !processedColon {
-				if (*i < len(*text) && isStartOfValue((*text)[*i])) || truncatedText {
+				if (*i < len(text) && isStartOfValue(text[*i])) || truncatedText {
 					// repair missing colon
 					insertBeforeLastWhitespace(output, ":")
 				} else {
@@ -123,8 +123,8 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 			}
 		}
 
-		if *i < len(*text) && (*text)[*i] == codeClosingBrace {
-			output.WriteRune((*text)[*i])
+		if *i < len(text) && text[*i] == codeClosingBrace {
+			output.WriteRune(text[*i])
 			*i++
 		} else {
 			// repair missing end bracket
@@ -137,18 +137,18 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 
 // parseArray parses an array from the input text.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
-	if *i >= len(*text) {
+func parseArray(text []rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
+	if *i >= len(text) {
 		return false, nil
 	}
 
-	if (*text)[*i] == codeOpeningBracket {
+	if text[*i] == codeOpeningBracket {
 		childDepth, err := nextNestingDepth(depth, *i)
 		if err != nil {
 			return false, err
 		}
 
-		output.WriteRune((*text)[*i])
+		output.WriteRune(text[*i])
 		*i++
 		parseWhitespaceAndSkipComments(text, i, output, true)
 
@@ -157,7 +157,7 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 		}
 
 		initial := true
-		for *i < len(*text) && (*text)[*i] != codeClosingBracket {
+		for *i < len(text) && text[*i] != codeClosingBracket {
 			if !initial {
 				iBefore := *i
 				oBefore := output.Len()
@@ -221,8 +221,8 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 			}
 		}
 
-		if *i < len(*text) && (*text)[*i] == codeClosingBracket {
-			output.WriteRune((*text)[*i])
+		if *i < len(text) && text[*i] == codeClosingBracket {
+			output.WriteRune(text[*i])
 			*i++
 		} else {
 			// repair missing closing array bracket
@@ -234,7 +234,7 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 }
 
 // parseNewlineDelimitedJSON parses Newline Delimited JSON (NDJSON) from the input text.
-func parseNewlineDelimitedJSON(text *[]rune, i *int, output *bytes.Buffer) error {
+func parseNewlineDelimitedJSON(text []rune, i *int, output *bytes.Buffer) error {
 	for {
 		processedValue, err := parseValue(text, i, output, 0)
 		if err != nil {

@@ -7,19 +7,19 @@ import (
 
 // parseString parses a string, handling various quote and escape scenarios.
 // Returns (success, error) where error is non-nil for non-repairable issues.
-func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter bool, stopAtIndex int) (bool, error) {
-	if *i >= len(*text) {
+func parseString(text []rune, i *int, output *bytes.Buffer, stopAtDelimiter bool, stopAtIndex int) (bool, error) {
+	if *i >= len(text) {
 		return false, nil
 	}
 
-	skipEscapeChars := (*text)[*i] == codeBackslash
+	skipEscapeChars := text[*i] == codeBackslash
 	if skipEscapeChars {
 		// repair: remove the first escape character
 		*i++
 	}
 
-	if *i < len(*text) && isQuote((*text)[*i]) {
-		isEndQuote := endQuoteMatcher((*text)[*i])
+	if *i < len(text) && isQuote(text[*i]) {
+		isEndQuote := endQuoteMatcher(text[*i])
 
 		iBefore := *i
 		oBefore := output.Len()
@@ -34,10 +34,10 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 		defer PutBuffer(tempWhitespace)
 
 		for {
-			if *i >= len(*text) {
+			if *i >= len(text) {
 				// end of text, we are missing an end quote
-				iPrev := prevNonWhitespaceIndex(*text, *i-1)
-				if !stopAtDelimiter && iPrev != -1 && isDelimiter((*text)[iPrev]) {
+				iPrev := prevNonWhitespaceIndex(text, *i-1)
+				if !stopAtDelimiter && iPrev != -1 && isDelimiter(text[iPrev]) {
 					// if the text ends with a delimiter, like ["hello],
 					// so the missing end quote should be inserted before this delimiter
 					// retry parsing the string, stopping at the first next delimiter
@@ -60,7 +60,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 			}
 
 			switch {
-			case isEndQuote((*text)[*i]):
+			case isEndQuote(text[*i]):
 				// end quote
 				iQuote := *i
 				oQuote := str.Len()
@@ -73,10 +73,10 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 				parseWhitespaceAndSkipComments(text, &iAfterWhitespace, tempWhitespace, false)
 
 				if stopAtDelimiter ||
-					iAfterWhitespace >= len(*text) ||
-					isDelimiter((*text)[iAfterWhitespace]) ||
-					isQuote((*text)[iAfterWhitespace]) ||
-					isDigit((*text)[iAfterWhitespace]) {
+					iAfterWhitespace >= len(text) ||
+					isDelimiter(text[iAfterWhitespace]) ||
+					isQuote(text[iAfterWhitespace]) ||
+					isDigit(text[iAfterWhitespace]) {
 					// The quote is followed by the end of the text, a delimiter,
 					// or a next value. So the quote is indeed the end of the string.
 					*i = iAfterWhitespace
@@ -85,9 +85,9 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 					return true, nil
 				}
 
-				iPrevChar := prevNonWhitespaceIndex(*text, iQuote-1)
+				iPrevChar := prevNonWhitespaceIndex(text, iQuote-1)
 				if iPrevChar != -1 {
-					prevChar := (*text)[iPrevChar]
+					prevChar := text[iPrevChar]
 					switch {
 					case prevChar == ',':
 						*i = iBefore
@@ -107,13 +107,13 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 				// repair unescaped quote
 				str.Truncate(oQuote)
 				str.WriteString("\\\"")
-			case stopAtDelimiter && isUnquotedStringDelimiter((*text)[*i]):
+			case stopAtDelimiter && isUnquotedStringDelimiter(text[*i]):
 				// we're in the mode to stop the string at the first delimiter
 				// because there is an end quote missing
-				if *i > 0 && (*text)[*i-1] == ':' &&
-					regexURLStart.MatchString(string((*text)[iBefore+1:min(*i+2, len(*text))])) {
-					for *i < len(*text) && isURLChar((*text)[*i]) {
-						str.WriteRune((*text)[*i])
+				if *i > 0 && text[*i-1] == ':' &&
+					regexURLStart.MatchString(string(text[iBefore+1:min(*i+2, len(text))])) {
+					for *i < len(text) && isURLChar(text[*i]) {
+						str.WriteRune(text[*i])
 						*i++
 					}
 				}
@@ -123,9 +123,9 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 				output.Write(str.Bytes())
 				parseConcatenatedString(text, i, output)
 				return true, nil
-			case (*text)[*i] == '\\':
+			case text[*i] == '\\':
 				// handle escaped content like \n or \u2605
-				if *i+1 >= len(*text) {
+				if *i+1 >= len(text) {
 					// repair: incomplete escape sequence at end of string
 					// just remove the backslash and end the string
 					insertBeforeLastWhitespace(str, "\"")
@@ -134,7 +134,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 					return true, nil
 				}
 
-				char := (*text)[*i+1]
+				char := text[*i+1]
 				if _, ok := escapeCharacters[char]; ok {
 					// Escaped double quotes remain string content, including in paths.
 					if mightContainFilePaths && char != '"' {
@@ -143,8 +143,8 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 						*i++
 					} else {
 						// Valid JSON escape character - keep as is
-						str.WriteRune((*text)[*i])
-						str.WriteRune((*text)[*i+1])
+						str.WriteRune(text[*i])
+						str.WriteRune(text[*i+1])
 						*i += 2
 					}
 
@@ -158,7 +158,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 					j := 2
 					hexCount := 0
 					// Count valid hex characters
-					for j < unicodeEscapeLen && *i+j < len(*text) && isHex((*text)[*i+j]) {
+					for j < unicodeEscapeLen && *i+j < len(text) && isHex(text[*i+j]) {
 						j++
 						hexCount++
 					}
@@ -171,28 +171,28 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 							*i++
 						} else {
 							// Valid Unicode escape sequence - keep as is
-							str.WriteString(string((*text)[*i : *i+unicodeEscapeLen]))
+							str.WriteString(string(text[*i : *i+unicodeEscapeLen]))
 							*i += unicodeEscapeLen
 						}
-					case *i+j >= len(*text):
+					case *i+j >= len(text):
 						// repair invalid or truncated unicode char at the end of the text
 						// by removing the unicode char and ending the string here
-						*i = len(*text)
+						*i = len(text)
 					default:
 						// Invalid Unicode escape sequence
-						if mightContainFilePaths && hexCount == 0 && *i+2 < len(*text) {
+						if mightContainFilePaths && hexCount == 0 && *i+2 < len(text) {
 							// In file path context, \u followed by non-hex might be literal backslash
 							// For example: \users, \util, etc.
-							nextChar := (*text)[*i+2]
+							nextChar := text[*i+2]
 							if (nextChar >= 'a' && nextChar <= 'z') || (nextChar >= 'A' && nextChar <= 'Z') {
 								// Looks like \users, \util - treat as literal backslash
 								str.WriteString("\\\\")
 								*i++
 							} else {
-								return false, invalidUnicodeSequenceError(*text, *i, hexCount, false)
+								return false, invalidUnicodeSequenceError(text, *i, hexCount, false)
 							}
 						} else {
-							return false, invalidUnicodeSequenceError(*text, *i, hexCount, true)
+							return false, invalidUnicodeSequenceError(text, *i, hexCount, true)
 						}
 					}
 
@@ -203,7 +203,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 					str.WriteString(`\n`)
 					*i += 2
 				} else {
-					if stopAtIndex != -1 && *i == stopAtIndex-1 && isDelimiter((*text)[stopAtIndex]) {
+					if stopAtIndex != -1 && *i == stopAtIndex-1 && isDelimiter(text[stopAtIndex]) {
 						// stop before the delimiter that triggered reparsing to avoid infinite recursion
 						insertBeforeLastWhitespace(str, "\"")
 						output.Write(str.Bytes())
@@ -224,9 +224,9 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 				}
 			default:
 				// handle regular characters
-				char := (*text)[*i]
+				char := text[*i]
 				switch {
-				case char == '"' && (*text)[*i-1] != '\\':
+				case char == '"' && text[*i-1] != '\\':
 					// repair unescaped double quote
 					str.WriteString("\\\"")
 					*i++
@@ -278,14 +278,14 @@ func invalidUnicodeSequenceError(text []rune, start, hexCount int, quoteIncomple
 }
 
 // parseConcatenatedString parses concatenated strings (e.g., "hello" + "world").
-func parseConcatenatedString(text *[]rune, i *int, output *bytes.Buffer) bool {
+func parseConcatenatedString(text []rune, i *int, output *bytes.Buffer) bool {
 	processed := false
 
 	iBeforeWhitespace := *i
 	oBeforeWhitespace := output.Len()
 	parseWhitespaceAndSkipComments(text, i, output, true)
 
-	for *i < len(*text) && (*text)[*i] == '+' {
+	for *i < len(text) && text[*i] == '+' {
 		processed = true
 		*i++
 		parseWhitespaceAndSkipComments(text, i, output, true)

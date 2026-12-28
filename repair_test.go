@@ -282,7 +282,7 @@ func TestParseUnquotedStringWithModeValueParsesURLs(t *testing.T) {
 	var output bytes.Buffer
 	index := 0
 
-	processed, err := parseUnquotedStringWithMode(&text, &index, &output, false, 0)
+	processed, err := parseUnquotedStringWithMode(text, &index, &output, false, 0)
 	require.NoError(t, err)
 
 	require.True(t, processed)

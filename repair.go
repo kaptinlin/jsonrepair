@@ -22,35 +22,45 @@ func Repair(text string) (string, error) {
 	if len(text) == 0 {
 		return "", newUnexpectedEndError(0)
 	}
-
-	runes := []rune(text)
-	i := 0
 	output := GetBuffer()
 	defer PutBuffer(output)
-
-	parseMarkdownCodeBlock(&runes, &i, []string{"```", "[```", "{```"}, output)
-
-	success, err := parseValue(&runes, &i, output, 0)
+	output.WriteString(text)
+	err := RepairBuffer(output)
 	if err != nil {
 		return "", err
 	}
+	return output.String(), nil
+}
+
+func RepairBuffer(output *bytes.Buffer) error {
+	runesPointer := GetRunesFromBuffer(output)
+	defer PutRunes(runesPointer)
+	runes := *runesPointer
+	i := 0
+	output.Reset()
+	parseMarkdownCodeBlock(runes, &i, []string{"```", "[```", "{```"}, output)
+
+	success, err := parseValue(runes, &i, output, 0)
+	if err != nil {
+		return err
+	}
 	if !success {
-		return "", newUnexpectedEndError(len(runes))
+		return newUnexpectedEndError(len(runes))
 	}
 
-	parseMarkdownCodeBlock(&runes, &i, []string{"```", "```]", "```}"}, output)
+	parseMarkdownCodeBlock(runes, &i, []string{"```", "```]", "```}"}, output)
 
-	processedComma := parseCharacter(&runes, &i, output, codeComma)
+	processedComma := parseCharacter(runes, &i, output, codeComma)
 	if processedComma {
-		parseWhitespaceAndSkipComments(&runes, &i, output, true)
+		parseWhitespaceAndSkipComments(runes, &i, output, true)
 	}
 
 	if i < len(runes) && isStartOfValue(runes[i]) && endsWithCommaOrNewline(output.String()) {
 		if !processedComma {
 			insertBeforeLastWhitespace(output, ",")
 		}
-		if err := parseNewlineDelimitedJSON(&runes, &i, output); err != nil {
-			return "", err
+		if err := parseNewlineDelimitedJSON(runes, &i, output); err != nil {
+			return err
 		}
 	} else if processedComma {
 		stripLastOccurrence(output, []byte(","), false)
@@ -58,23 +68,23 @@ func Repair(text string) (string, error) {
 
 	for i < len(runes) && (runes[i] == codeClosingBrace || runes[i] == codeClosingBracket) {
 		i++
-		parseWhitespaceAndSkipComments(&runes, &i, output, true)
+		parseWhitespaceAndSkipComments(runes, &i, output, true)
 	}
 
-	parseWhitespaceAndSkipComments(&runes, &i, output, true)
+	parseWhitespaceAndSkipComments(runes, &i, output, true)
 
 	if i >= len(runes) {
-		return output.String(), nil
+		return nil
 	}
 
 	message := fmt.Sprintf("unexpected character %q", string(runes[i]))
-	return "", newUnexpectedCharacterError(message, i)
+	return newUnexpectedCharacterError(message, i)
 }
 
 // parseValue determines the type of the next value and parses it.
 // Returns (success, error) where error is non-nil for non-repairable issues.
 // depth is the number of currently open recursive structures.
-func parseValue(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
+func parseValue(text []rune, i *int, output *bytes.Buffer, depth int) (bool, error) {
 	parseWhitespaceAndSkipComments(text, i, output, true)
 
 	processedObj, err := parseObject(text, i, output, depth)

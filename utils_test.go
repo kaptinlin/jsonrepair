@@ -240,7 +240,7 @@ func TestAnalyzePotentialFilePath(t *testing.T) {
 			t.Parallel()
 
 			runes := []rune(tc.input)
-			result := analyzePotentialFilePath(&runes, 0)
+			result := analyzePotentialFilePath(runes, 0)
 			assert.Equal(t, tc.expected, result, "Failed for: %s", tc.desc)
 		})
 	}
@@ -453,7 +453,7 @@ func TestFilePathDetectionLogic(t *testing.T) {
 			t.Parallel()
 
 			runes := []rune(tc.input)
-			result := analyzePotentialFilePath(&runes, 0)
+			result := analyzePotentialFilePath(runes, 0)
 			assert.Equal(t, tc.isFilePath, result, "Failed for: %s", tc.description)
 		})
 	}
@@ -687,7 +687,7 @@ func TestParseComment(t *testing.T) {
 			runes := []rune(tc.input)
 			index := tc.start
 
-			got := parseComment(&runes, &index)
+			got := parseComment(runes, &index)
 
 			assert.Equal(t, tc.wantOK, got)
 			assert.Equal(t, tc.wantIndex, index)

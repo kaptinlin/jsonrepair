@@ -3,7 +3,7 @@ package jsonrepair
 import "bytes"
 
 // parseWhitespaceAndSkipComments parses whitespace and removes comments.
-func parseWhitespaceAndSkipComments(text *[]rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
+func parseWhitespaceAndSkipComments(text []rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
 	start := *i
 	parseWhitespace(text, i, output, skipNewline)
 	for parseComment(text, i) {
@@ -13,18 +13,18 @@ func parseWhitespaceAndSkipComments(text *[]rune, i *int, output *bytes.Buffer, 
 }
 
 // parseWhitespace parses whitespace characters.
-func parseWhitespace(text *[]rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
+func parseWhitespace(text []rune, i *int, output *bytes.Buffer, skipNewline bool) bool {
 	start := *i
 	isW := isWhitespace
 	if !skipNewline {
 		isW = isWhitespaceExceptNewline
 	}
 
-	for *i < len(*text) && (isW((*text)[*i]) || isSpecialWhitespace((*text)[*i])) {
-		if isSpecialWhitespace((*text)[*i]) {
+	for *i < len(text) && (isW(text[*i]) || isSpecialWhitespace(text[*i])) {
+		if isSpecialWhitespace(text[*i]) {
 			output.WriteByte(' ') // repair special whitespace
 		} else {
-			output.WriteRune((*text)[*i])
+			output.WriteRune(text[*i])
 		}
 		*i++
 	}
@@ -33,22 +33,22 @@ func parseWhitespace(text *[]rune, i *int, output *bytes.Buffer, skipNewline boo
 }
 
 // parseComment parses both single-line (//) and multi-line (/* */) comments.
-func parseComment(text *[]rune, i *int) bool {
-	if *i+1 >= len(*text) || (*text)[*i] != codeSlash {
+func parseComment(text []rune, i *int) bool {
+	if *i+1 >= len(text) || text[*i] != codeSlash {
 		return false
 	}
 
-	switch (*text)[*i+1] {
+	switch text[*i+1] {
 	case codeAsterisk:
-		for *i < len(*text) && (*i+1 >= len(*text) || (*text)[*i] != codeAsterisk || (*text)[*i+1] != codeSlash) {
+		for *i < len(text) && (*i+1 >= len(text) || text[*i] != codeAsterisk || text[*i+1] != codeSlash) {
 			*i++
 		}
-		if *i+2 <= len(*text) {
+		if *i+2 <= len(text) {
 			*i += 2
 		}
 		return true
 	case codeSlash:
-		for *i < len(*text) && (*text)[*i] != codeNewline {
+		for *i < len(text) && text[*i] != codeNewline {
 			*i++
 		}
 		return true
@@ -58,9 +58,9 @@ func parseComment(text *[]rune, i *int) bool {
 }
 
 // parseCharacter parses a specific character and adds it to output if it matches.
-func parseCharacter(text *[]rune, i *int, output *bytes.Buffer, code rune) bool {
-	if *i < len(*text) && (*text)[*i] == code {
-		output.WriteRune((*text)[*i])
+func parseCharacter(text []rune, i *int, output *bytes.Buffer, code rune) bool {
+	if *i < len(text) && text[*i] == code {
+		output.WriteRune(text[*i])
 		*i++
 		return true
 	}
@@ -68,8 +68,8 @@ func parseCharacter(text *[]rune, i *int, output *bytes.Buffer, code rune) bool 
 }
 
 // skipCharacter skips a specific character if it matches.
-func skipCharacter(text *[]rune, i *int, code rune) bool {
-	if *i < len(*text) && (*text)[*i] == code {
+func skipCharacter(text []rune, i *int, code rune) bool {
+	if *i < len(text) && text[*i] == code {
 		*i++
 		return true
 	}
@@ -77,10 +77,10 @@ func skipCharacter(text *[]rune, i *int, code rune) bool {
 }
 
 // skipEllipsis skips ellipsis (three dots) in arrays or objects.
-func skipEllipsis(text *[]rune, i *int, output *bytes.Buffer) bool {
+func skipEllipsis(text []rune, i *int, output *bytes.Buffer) bool {
 	parseWhitespaceAndSkipComments(text, i, output, true)
 
-	if *i+2 >= len(*text) || (*text)[*i] != codeDot || (*text)[*i+1] != codeDot || (*text)[*i+2] != codeDot {
+	if *i+2 >= len(text) || text[*i] != codeDot || text[*i+1] != codeDot || text[*i+2] != codeDot {
 		return false
 	}
 

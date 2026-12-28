@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 )
 
 // prevNonWhitespaceIndex returns the index of the last non-whitespace rune
@@ -22,13 +23,13 @@ func prevNonWhitespaceIndex(text []rune, start int) int {
 }
 
 // atEndOfNumber checks if the end of a number has been reached in the input text.
-func atEndOfNumber(text *[]rune, i *int) bool {
-	return *i >= len(*text) || isDelimiter((*text)[*i]) || isWhitespace((*text)[*i])
+func atEndOfNumber(text []rune, i *int) bool {
+	return *i >= len(text) || isDelimiter(text[*i]) || isWhitespace(text[*i])
 }
 
 // repairNumberEndingWithNumericSymbol repairs numbers cut off at the end.
-func repairNumberEndingWithNumericSymbol(text *[]rune, start int, i *int, output *bytes.Buffer) {
-	output.WriteString(string((*text)[start:*i]))
+func repairNumberEndingWithNumericSymbol(text []rune, start int, i *int, output *bytes.Buffer) {
+	output.WriteString(string(text[start:*i]))
 	output.WriteByte('0')
 }
 
@@ -158,7 +159,9 @@ func endsWithCommaOrNewline(text string) bool {
 		return false
 	}
 
-	runes := []rune(text)
+	runePointer := GetRunesFromString(text)
+	defer PutRunes(runePointer)
+	runes := *runePointer
 	i := len(runes) - 1
 
 	// Skip trailing whitespace (excluding newlines)
@@ -593,20 +596,20 @@ func isLikelyFilePath(content []byte, text []rune) bool {
 	return hasValidPathStructure(content)
 }
 
-func analyzePotentialFilePath(text *[]rune, startPos int) bool {
-	if startPos >= len(*text) || !isQuote((*text)[startPos]) {
+func analyzePotentialFilePath(text []rune, startPos int) bool {
+	if startPos >= len(text) || !isQuote(text[startPos]) {
 		return false
 	}
 
-	isEndQuote := endQuoteMatcher((*text)[startPos])
+	isEndQuote := endQuoteMatcher(text[startPos])
 	i := startPos + 1
 	lowerContentBuilder := GetBuffer()
 	defer PutBuffer(lowerContentBuilder)
 	hasPathSeparator := false
 
 	const maxScanLength = 150
-	for i < len(*text) && i < startPos+maxScanLength {
-		char := (*text)[i]
+	for i < len(text) && i < startPos+maxScanLength {
+		char := text[i]
 
 		if isEndQuote(char) {
 			break
@@ -616,8 +619,8 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 			hasPathSeparator = true
 		}
 
-		if char == '\\' && i+1 < len(*text) {
-			nextChar := (*text)[i+1]
+		if char == '\\' && i+1 < len(text) {
+			nextChar := text[i+1]
 			switch nextChar {
 			case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
 				lowerContentBuilder.WriteByte('\\')
@@ -625,9 +628,9 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 				i += 2
 				continue
 			case 'u':
-				if i+5 < len(*text) {
+				if i+5 < len(text) {
 					for range 6 {
-						lowerContentBuilder.WriteRune((*text)[i]) // this is an encoded value
+						lowerContentBuilder.WriteRune(text[i]) // this is an encoded value
 						i++
 					}
 					continue
@@ -637,7 +640,7 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 		lowerContentBuilder.WriteRune(unicode.ToLower(char))
 		i++
 	}
-	return hasPathSeparator && lowerContentBuilder.Len() >= 3 && isLikelyFilePath(lowerContentBuilder.Bytes(), (*text)[startPos+1:])
+	return hasPathSeparator && lowerContentBuilder.Len() >= 3 && isLikelyFilePath(lowerContentBuilder.Bytes(), text[startPos+1:])
 }
 
 // inserts values into the middle of the buffer at insertAt, keeping everything after it and everything before it
@@ -676,4 +679,46 @@ func GetBuffer() *bytes.Buffer {
 
 func PutBuffer(buf *bytes.Buffer) {
 	bufferPool.Put(buf)
+}
+
+var runePool = sync.Pool{
+	New: func() any {
+		return (*[]rune)(nil)
+	},
+}
+
+func GetRunesFromString(source string) *[]rune {
+	rp := runePool.Get().(*[]rune)
+	if rp == nil || cap(*rp) < len(source) {
+		rp = new(make([]rune, 0, len(source)))
+	} else {
+		*rp = (*rp)[:0]
+	}
+	for _, r := range source {
+		*rp = append(*rp, r)
+	}
+	return rp
+}
+
+func GetRunesFromBuffer(source *bytes.Buffer) *[]rune {
+	rp := runePool.Get().(*[]rune)
+	if rp == nil || cap(*rp) < source.Len() {
+		rp = new(make([]rune, 0, source.Len()))
+	} else {
+		*rp = (*rp)[:0]
+	}
+	b := source.Bytes()
+	for len(b) > 0 {
+		r, l := utf8.DecodeRune(b)
+		*rp = append(*rp, r)
+		b = b[l:]
+	}
+	return rp
+}
+
+func PutRunes(runes *[]rune) {
+	if runes == nil {
+		return
+	}
+	runePool.Put(runes)
 }
