@@ -34,15 +34,18 @@ func repairNumberEndingWithNumericSymbol(text *[]rune, start int, i *int, output
 
 // stripLastOccurrence removes the last occurrence of substr from text.
 // If stripRemaining is true, removes everything from the match onwards.
-func stripLastOccurrence(text, substr string, stripRemaining bool) string {
-	index := strings.LastIndex(text, substr)
+func stripLastOccurrence(text *bytes.Buffer, substr []byte, stripRemaining bool) {
+	index := bytes.LastIndex(text.Bytes(), substr)
 	if index == -1 {
-		return text
+		return
 	}
 	if stripRemaining {
-		return text[:index]
+		text.Truncate(index)
+		return
 	}
-	return text[:index] + text[index+len(substr):]
+	b := text.Bytes()
+	copy(b[index:], b[index+len(substr):])
+	text.Truncate(text.Len() - len(substr))
 }
 
 // insertBeforeLastWhitespace inserts text before trailing whitespace.

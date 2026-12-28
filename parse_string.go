@@ -40,7 +40,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 					// so the missing end quote should be inserted before this delimiter
 					// retry parsing the string, stopping at the first next delimiter
 					*i = iBefore
-					resetOutput(output, output.String()[:oBefore])
+					output.Truncate(oBefore)
 					return parseString(text, i, output, true, -1)
 				}
 
@@ -290,7 +290,7 @@ func parseConcatenatedString(text *[]rune, i *int, output *bytes.Buffer) bool {
 		parseWhitespaceAndSkipComments(text, i, output, true)
 
 		// repair: remove the end quote of the first string
-		resetOutput(output, stripLastOccurrence(output.String(), "\"", true))
+		stripLastOccurrence(output, []byte("\""), true)
 		start := output.Len()
 
 		stringProcessed, err := parseString(text, i, output, false, -1)
@@ -300,9 +300,10 @@ func parseConcatenatedString(text *[]rune, i *int, output *bytes.Buffer) bool {
 		}
 		if stringProcessed {
 			// repair: remove the start quote of the second string
-			outputStr := output.String()
-			if len(outputStr) > start {
-				resetOutput(output, outputStr[:start]+outputStr[start+1:])
+			if output.Len() > start {
+				b := output.Bytes()
+				copy(b[start:], b[start+1:])
+				output.Truncate(output.Len() - 1)
 			}
 		} else {
 			// repair: remove the + because it is not followed by a string

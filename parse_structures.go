@@ -2,7 +2,6 @@ package jsonrepair
 
 import (
 	"bytes"
-	"strings"
 )
 
 // parseObject parses a JSON object.
@@ -92,7 +91,7 @@ func parseObject(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, e
 					(*text)[*i] == codeOpeningBracket ||
 					(*text)[*i] == 0 {
 					// repair trailing comma
-					resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+					stripLastOccurrence(output, []byte(","), false)
 				} else {
 					return false, newObjectKeyExpectedError(*i)
 				}
@@ -190,10 +189,8 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 			// that is literally just a comma (",") – that is a valid value
 			// in a JSON array.
 			if processedValue {
-				outputStr := output.String()
-
 				// We look for ...",\"  (comma just before the closing quote).
-				if outputStrWithoutCommaQuote, ok := strings.CutSuffix(outputStr, ",\""); ok {
+				if outputStrWithoutCommaQuote, ok := bytes.CutSuffix(output.Bytes(), []byte(",\"")); ok {
 					// Ensure the string contains more than just that comma.
 					// The minimal string we do NOT want to alter is ",",
 					// which would look like ["\",\"]. That has length 3
@@ -203,9 +200,10 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 					// character.
 
 					// Find the position of the opening quote for this value.
-					lastQuote := strings.LastIndex(outputStrWithoutCommaQuote, "\"")
+					lastQuote := bytes.LastIndex(outputStrWithoutCommaQuote, []byte("\""))
 					if lastQuote != -1 && len(outputStrWithoutCommaQuote)-lastQuote > 2 {
-						resetOutput(output, outputStrWithoutCommaQuote+"\"")
+						output.Truncate(len(outputStrWithoutCommaQuote))
+						output.WriteByte('"')
 					}
 				}
 			}
@@ -218,7 +216,7 @@ func parseArray(text *[]rune, i *int, output *bytes.Buffer, depth int) (bool, er
 
 			if !processedValue {
 				// repair trailing comma
-				resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+				stripLastOccurrence(output, []byte(","), false)
 				break
 			}
 		}
@@ -243,7 +241,7 @@ func parseNewlineDelimitedJSON(text *[]rune, i *int, output *bytes.Buffer) error
 			return err
 		}
 		if !processedValue {
-			resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+			stripLastOccurrence(output, []byte(","), false)
 			break
 		}
 

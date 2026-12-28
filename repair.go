@@ -53,7 +53,7 @@ func Repair(text string) (string, error) {
 			return "", err
 		}
 	} else if processedComma {
-		resetOutput(output, stripLastOccurrence(output.String(), ",", false))
+		stripLastOccurrence(output, []byte(","), false)
 	}
 
 	for i < len(runes) && (runes[i] == codeClosingBrace || runes[i] == codeClosingBracket) {

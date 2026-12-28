@@ -57,12 +57,6 @@ func parseComment(text *[]rune, i *int) bool {
 	}
 }
 
-// resetOutput replaces the entire output buffer with the given string.
-func resetOutput(output *bytes.Buffer, s string) {
-	output.Reset()
-	output.WriteString(s)
-}
-
 // parseCharacter parses a specific character and adds it to output if it matches.
 func parseCharacter(text *[]rune, i *int, output *bytes.Buffer, code rune) bool {
 	if *i < len(*text) && (*text)[*i] == code {
