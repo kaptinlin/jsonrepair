@@ -28,7 +28,7 @@ Each helper is responsible for both recognizing its input form and applying the 
 Parser state must operate on `[]rune` input so Unicode handling remains correct. The main mutable state is:
 
 - `i` for the current input position.
-- `output` as a `strings.Builder` holding the repaired JSON.
+- `output` as a `bytes.Buffer` holding the repaired JSON.
 - `depth` as the number of currently open objects, arrays, and function-call wrappers.
 
 Position tracking is part of the architecture, not an optional debugging aid.
