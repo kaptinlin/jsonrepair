@@ -66,18 +66,34 @@ func parseNumber(text []rune, i *int, output *bytes.Buffer) bool {
 	}
 
 	if *i > start {
-		num := string(text[start:*i])
-		hasInvalidLeadingZero := leadingZeroRe.MatchString(num)
-		if hasInvalidLeadingZero {
+		num := text[start:*i]
+		if hasInvalidLeadingZero(num) {
 			output.WriteByte('"')
-			output.WriteString(num)
+			for _, r := range num {
+				output.WriteRune(r)
+			}
 			output.WriteByte('"')
 		} else {
-			output.WriteString(num)
+			for _, r := range num {
+				output.WriteRune(r)
+			}
 		}
 		return true
 	}
 	return false
+}
+
+func hasInvalidLeadingZero(text []rune) bool {
+	if len(text) < 2 {
+		return false
+	}
+	if text[0] == '-' {
+		text = text[1:]
+	}
+	if len(text) < 2 {
+		return false
+	}
+	return text[0] == '0' && isDigit(text[1])
 }
 
 // jsonKeywords maps JSON and Python keyword names to their JSON equivalents.
