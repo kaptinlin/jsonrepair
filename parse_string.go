@@ -30,6 +30,8 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 		defer PutBuffer(str)
 		str.WriteRune('"')
 		*i++
+		tempWhitespace := GetBuffer()
+		defer PutBuffer(tempWhitespace)
 
 		for {
 			if *i >= len(*text) {
@@ -67,8 +69,7 @@ func parseString(text *[]rune, i *int, output *bytes.Buffer, stopAtDelimiter boo
 				output.Write(str.Bytes())
 
 				iAfterWhitespace := *i
-				tempWhitespace := GetBuffer()
-				defer PutBuffer(tempWhitespace)
+				tempWhitespace.Reset()
 				parseWhitespaceAndSkipComments(text, &iAfterWhitespace, tempWhitespace, false)
 
 				if stopAtDelimiter ||
