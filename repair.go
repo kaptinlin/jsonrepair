@@ -55,7 +55,7 @@ func RepairBuffer(output *bytes.Buffer) error {
 		parseWhitespaceAndSkipComments(runes, &i, output, true)
 	}
 
-	if i < len(runes) && isStartOfValue(runes[i]) && endsWithCommaOrNewline(output.String()) {
+	if i < len(runes) && isStartOfValue(runes[i]) && endsWithCommaOrNewline(output) {
 		if !processedComma {
 			insertBeforeLastWhitespace(output, ",")
 		}

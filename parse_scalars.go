@@ -2,7 +2,7 @@ package jsonrepair
 
 import (
 	"bytes"
-	"strings"
+	"unicode"
 
 	"github.com/go-json-experiment/json"
 )
@@ -127,10 +127,15 @@ func parseKeyword(text []rune, i *int, output *bytes.Buffer, name, value string)
 	return true
 }
 
-func hasURLPrefix(text []rune, start int) bool {
-	for _, prefix := range []string{"https://", "http://", "ftp://"} {
-		end := start + len(prefix)
-		if end <= len(text) && strings.EqualFold(string(text[start:end]), prefix) {
+func hasURLPrefix(text []rune) bool {
+NextPrefix:
+	for _, prefix := range [][]rune{[]rune("https://"), []rune("http://"), []rune("ftp://"), []rune("mailto://"), []rune("file://"), []rune("data://"), []rune("irc://")} {
+		if len(prefix) <= len(text) {
+			for i := range prefix {
+				if prefix[i] != unicode.ToLower(text[i]) {
+					continue NextPrefix
+				}
+			}
 			return true
 		}
 	}
@@ -178,7 +183,7 @@ func parseUnquotedStringWithMode(text []rune, i *int, output *bytes.Buffer, isKe
 	}
 
 	// Check if this starts with a URL pattern (only when not parsing a key)
-	isURL := !isKey && hasURLPrefix(text, start)
+	isURL := !isKey && hasURLPrefix(text[start:])
 
 	if isURL {
 		for *i < len(text) && isURLChar(text[*i]) {

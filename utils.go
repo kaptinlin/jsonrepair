@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 	"unicode"
 	"unicode/utf8"
@@ -154,12 +153,12 @@ func endQuoteMatcher(startQuote rune) func(rune) bool {
 
 // endsWithCommaOrNewline checks if the string ends with a comma or newline.
 // Only matches commas outside of quoted strings.
-func endsWithCommaOrNewline(text string) bool {
-	if len(text) == 0 {
+func endsWithCommaOrNewline(text *bytes.Buffer) bool {
+	if text.Len() == 0 {
 		return false
 	}
 
-	runePointer := GetRunesFromString(text)
+	runePointer := GetRunesFromBuffer(text)
 	defer PutRunes(runePointer)
 	runes := *runePointer
 	i := len(runes) - 1
@@ -178,9 +177,9 @@ func endsWithCommaOrNewline(text string) bool {
 	}
 
 	// If text ends with a quote, use regex to verify comma is outside string
-	trimmed := strings.TrimSpace(text)
+	trimmed := bytes.TrimSpace(text.Bytes())
 	if len(trimmed) > 0 && trimmed[len(trimmed)-1] == '"' {
-		return endsWithCommaOrNewlineRe.MatchString(text)
+		return endsWithCommaOrNewlineRe.Match(text.Bytes())
 	}
 
 	return true
@@ -206,9 +205,6 @@ func isWhitespaceExceptNewline(c rune) bool {
 	return c == codeSpace || c == codeTab || c == codeReturn
 }
 
-// regexURLStart matches URL protocol prefixes.
-var regexURLStart = regexp.MustCompile(`^(https?|ftp|mailto|file|data|irc)://`)
-
 func isURLChar(c rune) bool {
 	if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
 		return true
@@ -222,7 +218,6 @@ func isURLChar(c rune) bool {
 // Pre-compiled regular expressions for improved performance.
 // These are compiled once at package initialization time.
 var (
-	leadingZeroRe            = regexp.MustCompile(`^-?0\d`)
 	endsWithCommaOrNewlineRe = regexp.MustCompile(`"[ \t\r]*[,\n][ \t\r]*$`)
 	driveLetterRe            = regexp.MustCompile(`^[A-Za-z]:\\`)
 	containsDriveRe          = regexp.MustCompile(`[A-Za-z]:\\`)
@@ -685,19 +680,6 @@ var runePool = sync.Pool{
 	New: func() any {
 		return (*[]rune)(nil)
 	},
-}
-
-func GetRunesFromString(source string) *[]rune {
-	rp := runePool.Get().(*[]rune)
-	if rp == nil || cap(*rp) < len(source) {
-		rp = new(make([]rune, 0, len(source)))
-	} else {
-		*rp = (*rp)[:0]
-	}
-	for _, r := range source {
-		*rp = append(*rp, r)
-	}
-	return rp
 }
 
 func GetRunesFromBuffer(source *bytes.Buffer) *[]rune {

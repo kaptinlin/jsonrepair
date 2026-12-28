@@ -111,7 +111,7 @@ func parseString(text []rune, i *int, output *bytes.Buffer, stopAtDelimiter bool
 				// we're in the mode to stop the string at the first delimiter
 				// because there is an end quote missing
 				if *i > 0 && text[*i-1] == ':' &&
-					regexURLStart.MatchString(string(text[iBefore+1:min(*i+2, len(text))])) {
+					hasURLPrefix(text[iBefore+1:min(*i+2, len(text))]) {
 					for *i < len(text) && isURLChar(text[*i]) {
 						str.WriteRune(text[*i])
 						*i++
