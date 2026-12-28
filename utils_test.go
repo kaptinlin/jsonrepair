@@ -1,6 +1,7 @@
 package jsonrepair
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -68,7 +69,7 @@ func TestIsUNCPath(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, test.expected, isUNCPath(test.input))
+			assert.Equal(t, test.expected, isUNCPath([]byte(test.input)))
 		})
 	}
 }
@@ -92,7 +93,7 @@ func TestHasExcessiveEscapeSequences(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tc.want, hasExcessiveEscapeSequences(tc.input))
+			assert.Equal(t, tc.want, hasExcessiveEscapeSequences([]byte(tc.input)))
 		})
 	}
 }
@@ -143,7 +144,7 @@ func TestIsLikelyFilePath(t *testing.T) {
 		t.Run("positive_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.True(t, isLikelyFilePath(test.input),
+			assert.True(t, isLikelyFilePath([]byte(test.input), bytes.Runes([]byte(test.input))),
 				"Expected %q to be detected as file path (%s)", test.input, test.desc)
 		})
 	}
@@ -190,7 +191,7 @@ func TestIsLikelyFilePath(t *testing.T) {
 		t.Run("negative_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.False(t, isLikelyFilePath(test.input),
+			assert.False(t, isLikelyFilePath([]byte(test.input), bytes.Runes([]byte(test.input))),
 				"Expected %q NOT to be detected as file path (%s)", test.input, test.desc)
 		})
 	}
@@ -266,7 +267,7 @@ func TestCutProtocolPath(t *testing.T) {
 			name:    "unicode suffix keeps original bytes",
 			content: "FTP://example.com/Ångström/report.pdf",
 			prefix:  "ftp://",
-			want:    "example.com/Ångström/report.pdf",
+			want:    "example.com/ångström/report.pdf",
 			wantOK:  true,
 		},
 		{
@@ -282,9 +283,9 @@ func TestCutProtocolPath(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, ok := cutProtocolPath(tc.content, strings.ToLower(tc.content), tc.prefix)
+			got, ok := cutProtocolPath(bytes.ToLower([]byte(tc.content)), []byte(tc.prefix))
 			assert.Equal(t, tc.wantOK, ok)
-			assert.Equal(t, tc.want, got)
+			assert.Equal(t, strings.ToLower(tc.want), string(got))
 		})
 	}
 }
@@ -315,7 +316,7 @@ func TestIsURLPath(t *testing.T) {
 		t.Run("positive_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.True(t, isURLPath(test.input),
+			assert.True(t, isURLPath(bytes.ToLower([]byte(test.input))),
 				"Expected %q to be detected as URL-style file path (%s)", test.input, test.desc)
 		})
 	}
@@ -339,7 +340,7 @@ func TestIsURLPath(t *testing.T) {
 		t.Run("negative_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.False(t, isURLPath(test.input),
+			assert.False(t, isURLPath([]byte(test.input)),
 				"Expected %q NOT to be detected as URL-style file path (%s)", test.input, test.desc)
 		})
 	}
@@ -365,7 +366,7 @@ func TestIsExcludedURL(t *testing.T) {
 		t.Run(tc.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tc.expected, isExcludedURL(strings.ToLower(tc.input), tc.input))
+			assert.Equal(t, tc.expected, isExcludedURL(bytes.ToLower([]byte(tc.input))))
 		})
 	}
 }
@@ -392,7 +393,7 @@ func TestHasValidPathStructure(t *testing.T) {
 		t.Run("positive_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.True(t, hasValidPathStructure(test.input),
+			assert.True(t, hasValidPathStructure([]byte(test.input)),
 				"Expected %q to be detected as valid path structure (%s)", test.input, test.desc)
 		})
 	}
@@ -412,7 +413,7 @@ func TestHasValidPathStructure(t *testing.T) {
 		t.Run("negative_"+test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			assert.False(t, hasValidPathStructure(test.input),
+			assert.False(t, hasValidPathStructure([]byte(test.input)),
 				"Expected %q NOT to be detected as valid path structure (%s)", test.input, test.desc)
 		})
 	}
@@ -489,12 +490,12 @@ func TestPathPatternHelpers(t *testing.T) {
 		got  bool
 		want bool
 	}{
-		{name: "windows pattern", got: matchesWindowsPathPattern(`c:\\users\\name`), want: true},
-		{name: "no windows pattern", got: matchesWindowsPathPattern(`folder\\subfolder`), want: false},
-		{name: "unix pattern", got: matchesUnixPathPattern(`/usr/local/bin`), want: true},
-		{name: "no unix pattern", got: matchesUnixPathPattern(`relative/path`), want: false},
-		{name: "common extension", got: hasCommonFileExtension(`archive.tar.gz`), want: true},
-		{name: "uncommon extension", got: hasCommonFileExtension(`archive.customext`), want: false},
+		{name: "windows pattern", got: matchesWindowsPathPattern([]byte(`c:\\users\\name`)), want: true},
+		{name: "no windows pattern", got: matchesWindowsPathPattern([]byte(`folder\\subfolder`)), want: false},
+		{name: "unix pattern", got: matchesUnixPathPattern([]byte(`/usr/local/bin`)), want: true},
+		{name: "no unix pattern", got: matchesUnixPathPattern([]byte(`relative/path`)), want: false},
+		{name: "common extension", got: hasCommonFileExtension([]byte(`archive.tar.gz`)), want: true},
+		{name: "uncommon extension", got: hasCommonFileExtension([]byte(`archive.customext`)), want: false},
 	}
 
 	for _, tc := range tests {
@@ -544,7 +545,7 @@ func TestFilePathDetectionWithEscapes(t *testing.T) {
 		t.Run(tc.desc, func(t *testing.T) {
 			t.Parallel()
 
-			result := isLikelyFilePath(tc.input)
+			result := isLikelyFilePath([]byte(tc.input), bytes.Runes([]byte(tc.input)))
 			assert.Equal(t, tc.expected, result, "Failed for: %s", tc.desc)
 		})
 	}

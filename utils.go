@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // prevNonWhitespaceIndex returns the index of the last non-whitespace rune
@@ -225,54 +226,54 @@ var (
 )
 
 // windowsPathPatterns contains common Windows directory patterns for path detection.
-var windowsPathPatterns = []string{
+var windowsPathPatterns = [][]byte{
 	// System directories
-	"program files", "system32", "windows\\", "programdata",
+	[]byte("program files"), []byte("system32"), []byte("windows\\"), []byte("programdata"),
 	// User directories
-	"users\\", "documents", "desktop", "downloads", "music", "pictures", "videos", "appdata", "roaming", "public",
+	[]byte("users\\"), []byte("documents"), []byte("desktop"), []byte("downloads"), []byte("music"), []byte("pictures"), []byte("videos"), []byte("appdata"), []byte("roaming"), []byte("public"),
 	// System functional directories
-	"temp\\", "fonts", "startup", "sendto", "recent", "nethood", "cookies", "cache", "history", "favorites", "templates",
+	[]byte("temp\\"), []byte("fonts"), []byte("startup"), []byte("sendto"), []byte("recent"), []byte("nethood"), []byte("cookies"), []byte("cache"), []byte("history"), []byte("favorites"), []byte("templates"),
 	// Web and development directories
-	"inetpub", "wwwroot", "node_modules", "npm",
+	[]byte("inetpub"), []byte("wwwroot"), []byte("node_modules"), []byte("npm"),
 }
 
 // unixPathPatterns contains common Unix/macOS directory patterns for path detection.
-var unixPathPatterns = []string{
+var unixPathPatterns = [][]byte{
 	// Standard Unix directories
-	"/bin/", "/etc/", "/var/", "/usr/", "/opt/", "/home/", "/tmp/", "/lib/", "/lib64/",
+	[]byte("/bin/"), []byte("/etc/"), []byte("/var/"), []byte("/usr/"), []byte("/opt/"), []byte("/home/"), []byte("/tmp/"), []byte("/lib/"), []byte("/lib64/"),
 	// System directories
-	"/proc/", "/dev/", "/sys/", "/run/", "/srv/", "/mnt/", "/media/", "/boot/", "/snap/",
+	[]byte("/proc/"), []byte("/dev/"), []byte("/sys/"), []byte("/run/"), []byte("/srv/"), []byte("/mnt/"), []byte("/media/"), []byte("/boot/"), []byte("/snap/"),
 	// Application and data directories
-	"/usr/share/", "/usr/local/", "/usr/src/", "/var/log/", "/var/lib/", "/var/cache/", "/var/spool/",
+	[]byte("/usr/share/"), []byte("/usr/local/"), []byte("/usr/src/"), []byte("/var/log/"), []byte("/var/lib/"), []byte("/var/cache/"), []byte("/var/spool/"),
 	// macOS specific directories
-	"/Applications/", "/Library/", "/System/", "/Users/",
+	[]byte("/Applications/"), []byte("/Library/"), []byte("/System/"), []byte("/Users/"),
 }
 
 // commonFileExtensions contains file extensions commonly found in file paths.
-var commonFileExtensions = []string{
+var commonFileExtensions = [][]byte{
 	// Configuration files
-	".config", ".cfg", ".ini", ".conf", ".properties", ".toml",
+	[]byte(".config"), []byte(".cfg"), []byte(".ini"), []byte(".conf"), []byte(".properties"), []byte(".toml"),
 	// Data formats
-	".json", ".xml", ".yml", ".yaml", ".csv", ".tsv",
+	[]byte(".json"), []byte(".xml"), []byte(".yml"), []byte(".yaml"), []byte(".csv"), []byte(".tsv"),
 	// Backup and temporary files
-	".backup", ".bak", ".old", ".tmp", ".temp", ".swp", ".~",
+	[]byte(".backup"), []byte(".bak"), []byte(".old"), []byte(".tmp"), []byte(".temp"), []byte(".swp"), []byte(".~"),
 	// Log and debug files
-	".log", ".out", ".err", ".debug", ".trace",
+	[]byte(".log"), []byte(".out"), []byte(".err"), []byte(".debug"), []byte(".trace"),
 	// Database files
-	".db", ".sqlite", ".sqlite3", ".mdb",
+	[]byte(".db"), []byte(".sqlite"), []byte(".sqlite3"), []byte(".mdb"),
 	// Document files
-	".txt", ".md", ".readme", ".doc", ".docx", ".pdf",
+	[]byte(".txt"), []byte(".md"), []byte(".readme"), []byte(".doc"), []byte(".docx"), []byte(".pdf"),
 	// Archive files
-	".zip", ".tar", ".gz", ".rar", ".7z", ".bz2", ".xz",
+	[]byte(".zip"), []byte(".tar"), []byte(".gz"), []byte(".rar"), []byte(".7z"), []byte(".bz2"), []byte(".xz"),
 	// Code files
-	".js", ".ts", ".py", ".go", ".java", ".cpp", ".c", ".h", ".cs", ".php", ".rb", ".rs",
+	[]byte(".js"), []byte(".ts"), []byte(".py"), []byte(".go"), []byte(".java"), []byte(".cpp"), []byte(".c"), []byte(".h"), []byte(".cs"), []byte(".php"), []byte(".rb"), []byte(".rs"),
 	// Media files
-	".mp3", ".mp4", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico",
+	[]byte(".mp3"), []byte(".mp4"), []byte(".jpg"), []byte(".jpeg"), []byte(".png"), []byte(".gif"), []byte(".bmp"), []byte(".webp"), []byte(".svg"), []byte(".ico"),
 	// Data files
-	".dat", ".bin", ".raw", ".dump",
+	[]byte(".dat"), []byte(".bin"), []byte(".raw"), []byte(".dump"),
 }
 
-func hasExcessiveEscapeSequences(content string) bool {
+func hasExcessiveEscapeSequences(content []byte) bool {
 	if len(content) < 3 {
 		return false
 	}
@@ -308,37 +309,37 @@ func hasExcessiveEscapeSequences(content string) bool {
 	return escapeCount > 0 && float64(escapeCount*2)/float64(len(content)) > 0.3
 }
 
-func isLikelyTextBlob(content string) bool {
+func isLikelyTextBlob(content []byte, text []rune) bool {
 	if len(content) < 3 {
 		return false
 	}
 
 	// Multiple consecutive spaces (rare in paths)
-	if strings.Contains(content, "  ") {
+	if bytes.Contains(content, []byte("  ")) {
 		return true
 	}
 
 	// Contains line breaks or tabs
-	if strings.ContainsAny(content, "\n\t\r") {
+	if bytes.ContainsAny(content, "\n\t\r") {
 		return true
 	}
 
 	// Sentence-like punctuation patterns
-	if strings.Contains(content, ". ") || strings.Contains(content, "! ") || strings.Contains(content, "? ") {
+	if bytes.Contains(content, []byte(". ")) || bytes.Contains(content, []byte("! ")) || bytes.Contains(content, []byte("? ")) {
 		return true
 	}
 
 	// Too many spaces for a typical path (more than 5 spaces instead of 3)
-	spaceCount := strings.Count(content, " ")
+	spaceCount := bytes.Count(content, []byte(" "))
 	if spaceCount > 5 {
 		return true
 	}
 
 	// Sentence-like capitalization pattern (more restrictive)
-	if len(content) > 10 && content[0] >= 'A' && content[0] <= 'Z' && spaceCount > 2 {
+	if len(text) > 10 && text[0] >= 'A' && text[0] <= 'Z' && spaceCount > 2 {
 		lowercaseAfterSpace := 0
 		foundSpace := false
-		for _, r := range content[1:] {
+		for _, r := range text[1:] {
 			if r == ' ' {
 				foundSpace = true
 			} else if foundSpace && r >= 'a' && r <= 'z' {
@@ -349,32 +350,31 @@ func isLikelyTextBlob(content string) bool {
 			return true
 		}
 	}
-
 	return false
 }
 
-func isBase64String(content string) bool {
+func isBase64String(content []byte) bool {
 	if len(content) < 20 {
 		return false
 	}
-	return base64Re.MatchString(content)
+	return base64Re.Match(content)
 }
 
-func hasURLEncoding(content string) bool {
-	return urlEncodingRe.MatchString(content)
+func hasURLEncoding(content []byte) bool {
+	return urlEncodingRe.Match(content)
 }
 
-func isWindowsAbsolutePath(content string) bool {
-	return driveLetterRe.MatchString(content) || containsDriveRe.MatchString(content)
+func isWindowsAbsolutePath(content []byte) bool {
+	return driveLetterRe.Match(content) || containsDriveRe.Match(content)
 }
 
-func isUNCPath(content string) bool {
-	if !strings.HasPrefix(content, `\\`) || strings.HasPrefix(content, `\\\\`) {
+func isUNCPath(content []byte) bool {
+	if !bytes.HasPrefix(content, []byte(`\\`)) || bytes.HasPrefix(content, []byte(`\\\\`)) {
 		return false
 	}
 
 	partIndex := 0
-	for part := range strings.SplitSeq(content, `\`) {
+	for part := range bytes.SplitSeq(content, []byte(`\`)) {
 		switch partIndex {
 		case 2:
 			if len(part) == 0 {
@@ -388,26 +388,26 @@ func isUNCPath(content string) bool {
 	return false
 }
 
-func isUnixAbsolutePath(content string) bool {
-	return strings.HasPrefix(content, "/") || strings.HasPrefix(content, "~/")
+func isUnixAbsolutePath(content []byte) bool {
+	return bytes.HasPrefix(content, []byte("/")) || bytes.HasPrefix(content, []byte("~/"))
 }
 
-func cutProtocolPath(content, lowerContent, prefix string) (string, bool) {
-	if _, ok := strings.CutPrefix(lowerContent, prefix); !ok {
-		return "", false
+// is already lower cased
+func cutProtocolPath(content, prefix []byte) ([]byte, bool) {
+	if _, ok := bytes.CutPrefix(content, prefix); !ok {
+		return nil, false
 	}
 	return content[len(prefix):], true
 }
 
-func isURLPath(content string) bool {
-	lowerContent := strings.ToLower(content)
-
-	if strings.HasPrefix(lowerContent, "http://") || strings.HasPrefix(lowerContent, "https://") {
+// is lower cased already
+func isURLPath(content []byte) bool {
+	if bytes.HasPrefix(content, []byte("http://")) || bytes.HasPrefix(content, []byte("https://")) {
 		return false
 	}
 
-	for _, prefix := range []string{"file://", "smb://"} {
-		pathPart, ok := cutProtocolPath(content, lowerContent, prefix)
+	for _, prefix := range [][]byte{[]byte("file://"), []byte("smb://")} {
+		pathPart, ok := cutProtocolPath(content, prefix)
 		if !ok {
 			continue
 		}
@@ -415,8 +415,8 @@ func isURLPath(content string) bool {
 		return len(pathPart) > 1 && hasValidPathStructure(pathPart)
 	}
 
-	if ftpPath, ok := cutProtocolPath(content, lowerContent, "ftp://"); ok {
-		if slashIndex := strings.Index(ftpPath, "/"); slashIndex > 0 {
+	if ftpPath, ok := cutProtocolPath(content, []byte("ftp://")); ok {
+		if slashIndex := bytes.Index(ftpPath, []byte("/")); slashIndex > 0 {
 			return hasValidPathStructure(ftpPath[slashIndex:])
 		}
 	}
@@ -424,12 +424,12 @@ func isURLPath(content string) bool {
 	return false
 }
 
-func countValidPathSegments(content, separator string) int {
+func countValidPathSegments(content, separator []byte) int {
 	count := 0
 
-	for part := range strings.SplitSeq(content, separator) {
-		part = strings.TrimSpace(part)
-		if len(part) > 0 && part != "." && part != ".." {
+	for part := range bytes.SplitSeq(content, separator) {
+		part = bytes.TrimSpace(part)
+		if len(part) > 0 && !bytes.Equal(part, []byte(".")) && !bytes.Equal(part, []byte("..")) {
 			count++
 		}
 	}
@@ -437,24 +437,25 @@ func countValidPathSegments(content, separator string) int {
 	return count
 }
 
-func hasFileExtension(content string) bool {
-	ext := filepath.Ext(content)
+func hasFileExtension(content []byte) bool {
+	ext := filepath.Ext(string(content[max(0, len(content)-6):]))
 	if len(ext) > 1 && len(ext) <= 6 {
 		return true
 	}
 
-	return fileExtensionRe.MatchString(content)
+	return fileExtensionRe.Match(content)
 }
 
-func hasValidPathStructure(pathStr string) bool {
+// is lowercase already
+func hasValidPathStructure(pathStr []byte) bool {
 	if len(pathStr) < 2 {
 		return false
 	}
 
-	separator := "/"
-	if strings.Contains(pathStr, "\\") {
-		separator = "\\"
-	} else if !strings.Contains(pathStr, separator) {
+	separator := []byte("/")
+	if bytes.Contains(pathStr, []byte("\\")) {
+		separator = []byte("\\")
+	} else if !bytes.Contains(pathStr, separator) {
 		return false
 	}
 
@@ -471,9 +472,9 @@ func hasValidPathStructure(pathStr string) bool {
 		return true
 	}
 
-	lowerPath := strings.ToLower(pathStr)
-	return matchesWindowsPathPattern(lowerPath) ||
-		strings.HasPrefix(pathStr, "/") && matchesUnixPathPattern(lowerPath)
+	value := matchesWindowsPathPattern(pathStr) ||
+		bytes.HasPrefix(pathStr, []byte("/")) && matchesUnixPathPattern(pathStr)
+	return value
 }
 
 func isValidPathCharacter(r rune) bool {
@@ -484,13 +485,13 @@ func isValidPathCharacter(r rune) bool {
 		r == '-' || r == '_' || r == ' ' || r == '~'
 }
 
-func hasReasonableCharacterDistribution(content string) bool {
+func hasReasonableCharacterDistribution(content []byte) bool {
 	if len(content) == 0 {
 		return false
 	}
 
 	validChars := 0
-	for _, r := range content {
+	for _, r := range bytes.Runes(content) {
 		if isValidPathCharacter(r) {
 			validChars++
 		}
@@ -500,60 +501,64 @@ func hasReasonableCharacterDistribution(content string) bool {
 	return float64(validChars)/float64(len(content)) >= 0.7
 }
 
-func matchesWindowsPathPattern(lowerContent string) bool {
-	return slices.ContainsFunc(windowsPathPatterns, func(pattern string) bool {
-		return strings.Contains(lowerContent, pattern)
+// is already lowercased
+func matchesWindowsPathPattern(lowerContent []byte) bool {
+	return slices.ContainsFunc(windowsPathPatterns, func(pattern []byte) bool {
+		return bytes.Contains(lowerContent, pattern)
 	})
 }
 
-func matchesUnixPathPattern(lowerContent string) bool {
-	return slices.ContainsFunc(unixPathPatterns, func(pattern string) bool {
-		return strings.Contains(lowerContent, pattern)
+// is already lowercased
+func matchesUnixPathPattern(lowerContent []byte) bool {
+	return slices.ContainsFunc(unixPathPatterns, func(pattern []byte) bool {
+		return bytes.Contains(lowerContent, pattern)
 	})
 }
 
-func hasCommonFileExtension(lowerContent string) bool {
-	return slices.ContainsFunc(commonFileExtensions, func(ext string) bool {
-		return strings.HasSuffix(lowerContent, ext)
+// is already lowercased
+func hasCommonFileExtension(lowerContent []byte) bool {
+	return slices.ContainsFunc(commonFileExtensions, func(ext []byte) bool {
+		return bytes.HasSuffix(lowerContent, ext)
 	})
 }
 
-func isExcludedURL(lowerContent, content string) bool {
-	if strings.HasPrefix(lowerContent, "http://") || strings.HasPrefix(lowerContent, "https://") {
+// is already lowercase
+func isExcludedURL(content []byte) bool {
+	if bytes.HasPrefix(content, []byte("http://")) || bytes.HasPrefix(content, []byte("https://")) {
 		return true
 	}
-	if ftpPath, ok := cutProtocolPath(content, lowerContent, "ftp://"); ok {
-		return !strings.Contains(ftpPath, "/")
+	if ftpPath, ok := cutProtocolPath(content, []byte("ftp://")); ok {
+		return !bytes.Contains(ftpPath, []byte("/"))
 	}
 	return false
 }
 
-func passesEarlyExclusionFilters(content string) bool {
+func passesEarlyExclusionFilters(content []byte, text []rune) bool {
 	return !hasExcessiveEscapeSequences(content) &&
-		!isLikelyTextBlob(content) &&
+		!isLikelyTextBlob(content, text) &&
 		!isBase64String(content) &&
 		!hasURLEncoding(content)
 }
 
-func matchesAbsolutePathFormat(content string) bool {
+// is lower case already
+func matchesAbsolutePathFormat(content []byte) bool {
 	return isURLPath(content) ||
 		isWindowsAbsolutePath(content) ||
 		isUNCPath(content) ||
 		isUnixAbsolutePath(content)
 }
 
-func isLikelyFilePath(content string) bool {
+// content is already lower case
+func isLikelyFilePath(content []byte, text []rune) bool {
 	if len(content) < 2 {
 		return false
 	}
 
-	lowerContent := strings.ToLower(content)
-
-	if isExcludedURL(lowerContent, content) {
+	if isExcludedURL(content) {
 		return false
 	}
 
-	if !passesEarlyExclusionFilters(content) {
+	if !passesEarlyExclusionFilters(content, text) {
 		return false
 	}
 
@@ -561,28 +566,27 @@ func isLikelyFilePath(content string) bool {
 		return true
 	}
 
-	hasForwardSlash := strings.Contains(content, "/")
-	hasBackslash := strings.Contains(content, "\\")
+	hasForwardSlash := bytes.Contains(content, []byte("/"))
+	hasBackslash := bytes.Contains(content, []byte("\\"))
 	if !hasForwardSlash && !hasBackslash {
 		return false
 	}
 
-	if matchesWindowsPathPattern(lowerContent) {
+	if matchesWindowsPathPattern(content) {
 		return true
 	}
 
-	if hasForwardSlash && matchesUnixPathPattern(lowerContent) {
+	if hasForwardSlash && matchesUnixPathPattern(content) {
 		return true
 	}
 
-	if hasFileExtension(content) && hasCommonFileExtension(lowerContent) {
+	if hasFileExtension(content) && hasCommonFileExtension(content) {
 		return true
 	}
 
 	if !hasReasonableCharacterDistribution(content) {
 		return false
 	}
-
 	return hasValidPathStructure(content)
 }
 
@@ -593,8 +597,8 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 
 	isEndQuote := endQuoteMatcher((*text)[startPos])
 	i := startPos + 1
-	contentBuilder := GetBuffer()
-	defer PutBuffer(contentBuilder)
+	lowerContentBuilder := GetBuffer()
+	defer PutBuffer(lowerContentBuilder)
 	hasPathSeparator := false
 
 	const maxScanLength = 150
@@ -613,28 +617,24 @@ func analyzePotentialFilePath(text *[]rune, startPos int) bool {
 			nextChar := (*text)[i+1]
 			switch nextChar {
 			case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
-				contentBuilder.WriteRune(char)
-				contentBuilder.WriteRune(nextChar)
+				lowerContentBuilder.WriteByte('\\')
+				lowerContentBuilder.WriteRune(nextChar) // don't need to ensure lowercase, these already are!
 				i += 2
 				continue
 			case 'u':
 				if i+5 < len(*text) {
 					for range 6 {
-						contentBuilder.WriteRune((*text)[i])
+						lowerContentBuilder.WriteRune((*text)[i]) // this is an encoded value
 						i++
 					}
 					continue
 				}
 			}
 		}
-
-		contentBuilder.WriteRune(char)
+		lowerContentBuilder.WriteRune(unicode.ToLower(char))
 		i++
 	}
-
-	content := contentBuilder.String()
-
-	return hasPathSeparator && len(content) >= 3 && isLikelyFilePath(content)
+	return hasPathSeparator && lowerContentBuilder.Len() >= 3 && isLikelyFilePath(lowerContentBuilder.Bytes(), (*text)[startPos+1:])
 }
 
 // inserts values into the middle of the buffer at insertAt, keeping everything after it and everything before it
